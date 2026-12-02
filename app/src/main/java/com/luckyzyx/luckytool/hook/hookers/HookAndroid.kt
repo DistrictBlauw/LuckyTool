@@ -29,24 +29,25 @@ import com.luckyzyx.luckytool.hook.scopes.android.HookWindowManagerService
 import com.luckyzyx.luckytool.hook.scopes.android.LTPODynamicRefreshRate
 import com.luckyzyx.luckytool.hook.scopes.android.MediaVolumeLevel
 import com.luckyzyx.luckytool.hook.scopes.android.MultiAppConfig
+import com.luckyzyx.luckytool.hook.scopes.android.PanoramaWorkStation
 import com.luckyzyx.luckytool.hook.scopes.android.RemoveAccessDeviceLogDialog
 import com.luckyzyx.luckytool.hook.scopes.android.RemoveAlwaysAllowAppStartList
 import com.luckyzyx.luckytool.hook.scopes.android.RemoveAppUninstallButtonBlackList
 import com.luckyzyx.luckytool.hook.scopes.android.RemovePasswordTimeoutVerification
+import com.luckyzyx.luckytool.hook.scopes.android.RemoveRiderModeWhitelist
 import com.luckyzyx.luckytool.hook.scopes.android.RemoveStatusBarTopNotification
 import com.luckyzyx.luckytool.hook.scopes.android.RemoveVPNActiveNotification
 import com.luckyzyx.luckytool.hook.scopes.android.ReplaceSystemRootStateDetection
 import com.luckyzyx.luckytool.hook.scopes.android.ScrollToTopWhiteList
 import com.luckyzyx.luckytool.hook.scopes.android.SetAppUpdateDotDisplayMode
 import com.luckyzyx.luckytool.hook.scopes.android.SystemEnableVolumeKeyControlFlashlight
+import com.luckyzyx.luckytool.hook.scopes.android.UsbDebuggingAutoAuthorize
 import com.luckyzyx.luckytool.hook.scopes.android.ZoomWindowConfig
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookAndroid : YukiBaseHooker() {
 
     override fun onHook() {
@@ -84,6 +85,9 @@ object HookAndroid : YukiBaseHooker() {
         //USB安装确认
         loadHooker(ADBInstallConfirm)
 
+        //USB调试自动授权
+        loadHooker(UsbDebuggingAutoAuthorize)
+
         //移除72小时密码验证
         loadHooker(RemovePasswordTimeoutVerification)
 
@@ -98,6 +102,11 @@ object HookAndroid : YukiBaseHooker() {
 
         //浮窗
         loadHooker(ZoomWindowConfig())
+
+        //全景工作台（平板三分屏）
+        if (preferences(ModulePrefs).getBoolean("panorama_work_station", false)) {
+            loadHooker(PanoramaWorkStation)
+        }
 
         //暗色模式服务
         loadHooker(DarkModeService)
@@ -129,14 +138,14 @@ object HookAndroid : YukiBaseHooker() {
         //移除应用禁止卸载黑名单
         if (osCode >= 26) loadHooker(RemoveAppUninstallButtonBlackList)
 
+        //移除高能户外模式App列表白名单
+        loadHooker(RemoveRiderModeWhitelist)
+
         //三方应用通话录音保护
         if (osCode == 30) loadHooker(HookMediaProjectionManager)
 
         //视频动态插帧
         loadHooker(EnableVideoMemcFrameInsertion)
-
-        //安全窗口标志
-//        loadHooker(OplusWindowSecureFlag)
 
         //App图标更新圆点
         if (osCode >= 33) loadHooker(SetAppUpdateDotDisplayMode)

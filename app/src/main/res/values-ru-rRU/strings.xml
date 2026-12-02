@@ -99,6 +99,8 @@
     <string name="restart_only_this_page_scope">Перезагрузить только эту область</string>
     <string name="reboot">Перезагрузить</string>
     <string name="fast_reboot">Быстрая перезагрузка</string>
+    <string name="reboot_message">Перезагрузить систему?\nУстройство перезагрузится сразу, несохранённые данные будут потеряны.</string>
+    <string name="fast_reboot_message">Быстрая перезагрузка?\nВсе приложения закроются, система перезапустится без выключения.</string>
     <string name="menu_versioninfo">Информация о версии</string>
     <string name="scope_version_info">Информация о версии</string>
     <string name="show_system_app">Показать системные приложения</string>
@@ -112,6 +114,8 @@
     <string name="replace_system_root_state_detection">Заменить определение состояния root системы</string>
     <string name="allow_untrusted_touch">Разрешить нежелательные касания</string>
     <string name="allow_untrusted_touch_summary">Решите проблему, связанную с тем, что некоторые окна или страницы заблокированы и их нельзя коснуться</string>
+    <string name="usb_debugging_auto_authorize">Автоматическая авторизация отладки USB</string>
+    <string name="usb_debugging_auto_authorize_summary">Включите отладку USB в параметрах разработчика</string>
     <string name="customized_gaussian_blur_effect_level">Настраиваемый уровень эффекта размытия гауса</string>
     <string name="disable_temperature_control_listener">Отключить обработчик контроля температуры</string>
     <string name="set_ltpo_refresh_rate_mode">Установить режим частоты обновления LTPO</string>
@@ -119,7 +123,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">Некоторые модели могут конфликтовать с \"Игровой помощник\", вызывая мерцание экрана</string>
     <string name="disable_long_press_home_key_start_speech_asssist">Отключить долгое нажатие клавиши \"Домой\" для запуска голосового помощника</string>
     <!-- CorePatch -->
-    <string name="ColorOSCorePatchTip">Официальному установщику Color OS необходимо включить другие функции для использования\nСписок функций-Приложения-Установка приложений</string>
+    <string name="ColorOSCorePatchTip">Официальный установщик ColorOS следует использовать вместе с Патчами ядра</string>
     <string name="corepatch">Патчи ядра</string>
     <string name="corepatch_summary">Убрать ограничения на установку, поддерживает Android %1$s</string>
     <string name="disable_verification_agent_summary">Например Google Play Protection</string>
@@ -765,10 +769,6 @@
     <string name="Screenshot">Скриншот экрана</string>
     <string name="remove_system_screenshot_delay">Убрать задержку скриншота системы</string>
     <string name="remove_system_screenshot_delay_summary">Первый скриншот может не работать</string>
-    <string name="remove_screenshot_privacy_limit">Удалить ограничения конфиденциальности скриншотов</string>
-    <string name="remove_screenshot_privacy_limit_summary">Снимает ограничения на конфиденциальность, которые не могут быть перехвачены. Отключите FLAG_SECURE, если это никак не повлияет</string>
-    <string name="disable_flag_secure">Отключить FLAG_SECURE</string>
-    <string name="disable_flag_secure_summary">Большинство приложений не могут снимать, делиться скриншотом или ограничивают запись\nТребуется LSPosed 1.8.6+</string>
     <string name="remove_page_limit_for_long_screenshots">Удалить ограничение на количество страниц для длинных скриншотов</string>
     <string name="remove_page_limit_for_long_screenshots_summary">Поддерживаются только некоторые сценарии, пожалуйста, проверьте конкретную ситуацию самостоятельно</string>
     <string name="enable_png_save_format">Включить формат сохранения PNG</string>

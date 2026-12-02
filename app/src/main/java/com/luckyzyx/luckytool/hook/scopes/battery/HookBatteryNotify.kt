@@ -11,10 +11,8 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class HookBatteryNotify(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         //Channel high_performance_channel_id 5
@@ -31,7 +29,7 @@ class HookBatteryNotify(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         dexKitBridge.findClass {
             matcher {
                 fields {
-                addForType(classOf<Context>())
+                    addForType(classOf<Context>())
                     addForType(classOf<Handler>())
                     addForType(classOf<NotificationManager>())
                 }

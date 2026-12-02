@@ -46,6 +46,12 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Show the declared OS version range (minOsdkVersion / maxOsdkVersion) in the package information
 - Very dark mode control page (a replacement when the system page renders empty)
 - Remove forced automatic entry into super power saving mode (@RealmeOS)
+- Confirmation dialog before restarting the system and before a fast reboot
+- Add the panorama work station 3-split view (@天伞桜)
+- Remove the app list whitelist for the high-energy outdoor mode (Rider Mode)
+- Selected state for COUI bottom bar icons (outlined when idle, filled when selected)
+- Center the date and clock at the top of the separated notification center C17
+- COUI contour glow switch in the theme settings (on by default)
 
 #### Optimized
 
@@ -56,10 +62,12 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Redesigned the remote ADB debug dialog
 - Clarified the descriptions of the "app clone limit" options
 - Function page data is preloaded in the background at app start
-- Colored badges for the "XX-related" category rows on the function page
+- Colored badges for the "XX-related" category rows on the function page (COUI UI style only)
 - Settings backup/restore records where each storage lives
 - Settings backup/restore pickers default to Download/LuckyTool
 - Reworked keep-alive for docked floating windows, restored on ColorOS 15+ (ColorOS 14 uses the SystemUI path)
+- The reverse toggle in the sort panel now sits in the title row, so long translations no longer push it off screen
+- Donation list sorting and searching reuse the decoded data instead of re-reading the file
 
 #### Fixed
 
@@ -86,6 +94,11 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed three broken com.oplus.games hooks V10.43
 - Fixed "Remove startup animation" not removing the game start popup animation V10.43
 - Fixed the app permission page being skipped on a device without root, which went straight to the home page and showed the no-root dialog
+- Fixed "Enable docker background" and "Force docker background blur" doing nothing on C17
+- Fixed rows keeping the previous style's horizontal inset after switching the ui mode at runtime (wider when going COUI to Material, flush when going Material to COUI; only a restart restored it)
+- Fixed "Remove image save watermark" not taking effect v40.10.19.1
+- Fixed the first visible app row staying pinned in place after reversing, and the list pages disagreeing with the app picker
+- Fixed the app intent list repainting the whole page on every filter change
 
 #### Adapted
 
@@ -120,9 +133,12 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 #### Changed
 
 - "Auto app archiving" is now disabled by default
+- Split the floating window / split screen features into a separate page
 
 #### Removed
 
 - Removed "Notification Center two-side alignment"
 - Removed the secure payment scope, its restrictions can be turned off in the system secure payment settings
 - Removed the super volume mode and its call variant
+- Removed "Disable FLAG_SECURE" and the never-shown "Remove screenshot privacy limit" item
+- Removed the app recommendation filters on the app market detail and search pages

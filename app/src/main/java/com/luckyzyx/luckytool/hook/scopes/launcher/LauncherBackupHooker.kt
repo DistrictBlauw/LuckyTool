@@ -22,8 +22,7 @@ import androidx.core.net.toUri
 import com.highcapable.betterandroid.ui.extension.view.toast
 import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.kavaref.extension.classOf
-import com.highcapable.kavaref.extension.isStatic
+import com.highcapable.kavaref.condition.type.Modifiers
 import com.highcapable.kavaref.extension.isSubclassOf
 import com.highcapable.kavaref.resolver.MethodResolver
 import com.highcapable.yukihookapi.extension.kavaref.hook
@@ -43,7 +42,6 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SnapshotCandidate
 import org.json.JSONArray
 import org.json.JSONObject
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -65,7 +63,6 @@ import java.util.concurrent.Executors
  *  uri 是 app 侧 FileProvider 的 content uri，app 已 grantUriPermission 把读/写权限授予桌面包名。
  * 没有回传：结果只落桌面 toast + 日志，app 侧靠备份文件长度判断 hook 是否真的执行。
  */
-@Obfuscate
 object LauncherBackupHooker : YukiBaseHooker() {
 
     private const val TAG = "LauncherBackup"
@@ -151,7 +148,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * 为什么不能像以前那样「hostApplication 为空就直接 return」：onHook 常常早于 Application#onCreate
      * 执行（模块在 app_process 阶段装载，Application 还没创建），此时 hostApplication 还是空，
      * 一旦直接返回，指令通道就再也不会注册 —— 重启后点备份必然等到超时的直接原因。
-     * 所以这里先等 hostApplication，等不到就短间隔重试；App 实例真正的来源是挂载点
+     * 所以这里先等 hostApplication，等不到就短间隔重试；真正的 App 实例由挂载点
      * [installProcessStartMountPoint]：桌面 Application#onCreate 里拿到的就是 Application 自己，
      * 不再自己反射 ActivityThread.currentApplication()。
      */
@@ -296,6 +293,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         if (mountInstalled) return
         mountInstalled = true
         runCatching {
+            //Source LauncherApplication
             "com.android.common.LauncherApplication".toClass().resolve()
                 .firstMethodOrNull { name = "onCreate"; emptyParameters() } ?: error("no onCreate")
         }.onSuccess { method ->
@@ -955,15 +953,16 @@ object LauncherBackupHooker : YukiBaseHooker() {
      */
     private fun protectedAppsManager(context: Context): Any? = runCatching {
         val managerClass = DEEP_PROTECTED_MANAGER.toClass(launcherClassLoader())
-        val accessor = managerClass.declaredMethods.firstOrNull { method ->
-            method.isStatic &&
-                method.parameterTypes.contentEquals(arrayOf(classOf<Context>())) &&
-                method.returnType isSubclassOf managerClass
+        val accessor = managerClass.resolve().firstMethodOrNull {
+            modifiers(Modifiers.STATIC)
+            parameters(Context::class)
+            returnType { it isSubclassOf managerClass }
         }
-        if (accessor != null) return@runCatching accessor.invoke(null, context)
-        managerClass.declaredFields.firstOrNull { field ->
-            field.isStatic && field.type isSubclassOf managerClass
-        }?.get(null)
+        if (accessor != null) return@runCatching accessor.invoke(context)
+        managerClass.resolve().firstFieldOrNull {
+            modifiers(Modifiers.STATIC)
+            type { it isSubclassOf managerClass }
+        }?.get()
     }.getOrNull()
 
     /**
@@ -1040,15 +1039,19 @@ object LauncherBackupHooker : YukiBaseHooker() {
         }
     }
 
-    /** 当前桌面模式（Standard 0 / Drawer 2 / Simple 3）；取不到返回 null */
-    private fun currentLauncherMode(): Int? = runCatching {
-        LAUNCHER_MODE_MANAGER.toClass(launcherClassLoader()).resolve()
-            .firstMethodOrNull { name = "getInstance"; emptyParameters() }?.invoke()?.asResolver()
-            ?.firstMethodOrNull { name = "getCurType"; superclass() }
-            ?.invoke() as? Int
-    }.getOrElse {
-        YLog.debug("$TAG 读取 launcher_mode 失败", it)
-        null
+    /**
+     * 当前桌面模式（Standard 0 / Drawer 2 / Simple 3）；取不到返回 null。
+     *
+     * 模式由 launcher 自己持久化在 [LAUNCHER_PREFS_NAME] 的 [LAUNCHER_MODE_KEY] 键上，切模式时由桌面写回，
+     * 所以直接读 prefs 即可，不必再反射读取类：负责读它的 LauncherModeManager 在新版 launcher 里已被移除，
+     * 按类名解析会一直 ClassNotFoundException。
+     */
+    private fun currentLauncherMode(): Int? {
+        val context = hostContext ?: return null
+        return runCatching {
+            context.getSharedPreferences(LAUNCHER_PREFS_NAME, Context.MODE_PRIVATE)
+                .getInt(LAUNCHER_MODE_KEY, -1)
+        }.getOrNull()?.takeIf { it >= 0 }
     }
 
     /** 宿主（launcher）的类加载器：YukiHookAPI 提供 hostClassLoader（appClassLoader 已废弃）；兜底用 hook 类自己的 */
@@ -1060,7 +1063,8 @@ object LauncherBackupHooker : YukiBaseHooker() {
     private const val DEEP_PROTECTED_MANAGER =
         "com.android.launcher.filter.DeepProtectedAppsManager"
     private const val LAUNCHER_APP_STATE = "com.android.launcher3.LauncherAppState"
-    private const val LAUNCHER_MODE_MANAGER = "com.android.launcher.mode.LauncherModeManager"
+    private const val LAUNCHER_PREFS_NAME = "com.android.launcher_unique_shared_prefs"
+    private const val LAUNCHER_MODE_KEY = "launcher_mode"
 
     /**
      * 单表写回：DELETE 全表后按备份行逐条 INSERT。

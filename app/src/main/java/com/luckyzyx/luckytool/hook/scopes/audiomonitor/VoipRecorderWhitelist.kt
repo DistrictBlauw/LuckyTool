@@ -21,10 +21,8 @@ import com.luckyzyx.luckytool.utils.GlobalKeyValue.qywxPackName
 import com.luckyzyx.luckytool.utils.GlobalKeyValue.timPackName
 import com.luckyzyx.luckytool.utils.GlobalKeyValue.wxPackName
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class VoipRecorderWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     private val audioApplication = "com.oplus.audiomonitor.AudioApplication"
@@ -85,7 +83,7 @@ class VoipRecorderWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         dexKitBridge.findClass {
             matcher {
                 fields {
-                addForType(classOf<Context>())
+                    addForType(classOf<Context>())
                     addForType(classOf<String>())
                     addForType(classOf<Boolean>())
                 }
@@ -115,7 +113,7 @@ class VoipRecorderWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         //Source SwitchApp
         dexKitBridge.findClass {
             matcher {
-            addFieldForType(classOf<String>())
+                addFieldForType(classOf<String>())
                 addFieldForType(classOf<Boolean>())
                 addMethod { name("equals") }
                 addMethod { name("hashCode") }

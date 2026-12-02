@@ -8,12 +8,14 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.ui.compose.components.PrefIndexItem
-import com.luckyzyx.luckytool.ui.compose.scopes.ScopePageRegistry
-import com.luckyzyx.luckytool.ui.compose.scopes.ScopePageSpec
+import com.luckyzyx.luckytool.ui.compose.PageRegistry
+import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.AppIconCache
 import com.luckyzyx.luckytool.utils.AppUtils
 import com.luckyzyx.luckytool.utils.LogUtils
@@ -39,14 +41,14 @@ internal data class TreeRow(
 internal data class SearchEntry(val pageKey: String, val pageTitle: String, val item: PrefIndexItem)
 
 /** 分类页彩色徽标配色：固定色（不随深浅色模式变化，与应用图标一致）+ 白色矢量图标 */
-internal data class CategoryBadge(val icon: ImageVector, val color: Color)
+internal data class CategoryBadge(val icon: ImageVector, val color: Color, val lucideRes: Int? = null)
 
 /**
  * 功能树行图标来源：分类页走 [categoryBadges] 彩色徽标（无包名），应用页用
  * `displayPackName ?: packName` 的应用原图。功能树列表与启动预取共用这一个判据，
  * 避免两边各写一份（拆开写过一次，结果「应用相关」拿到了电池 App 的图标）。
  */
-internal fun rowIconPackName(pageKey: String, spec: ScopePageSpec): String? =
+internal fun rowIconPackName(pageKey: String, spec: PageSpec): String? =
     if (pageKey in categoryBadges) null else (spec.displayPackName ?: spec.packName)
 
 /**
@@ -58,17 +60,18 @@ internal fun rowSummary(index: List<PrefIndexItem>): String? =
 
 internal val categoryBadges: Map<String, CategoryBadge> = mapOf(
     "android_related" to CategoryBadge(Icons.Filled.Android, Color(0xFF3DDC84)),
-    "statusbar" to CategoryBadge(Icons.Filled.SignalCellularAlt, Color(0xFF4285F4)),
-    "launcher" to CategoryBadge(Icons.Filled.Home, Color(0xFFFF9800)),
-    "aod" to CategoryBadge(Icons.Filled.BrightnessMedium, Color(0xFF9C27B0)),
-    "lock_screen" to CategoryBadge(Icons.Filled.Lock, Color(0xFF00BCD4)),
-    "application" to CategoryBadge(Icons.Filled.Apps, Color(0xFF3F51B5)),
-    "miscellaneous" to CategoryBadge(Icons.Filled.MoreHoriz, Color(0xFF607D8B)),
+    "statusbar" to CategoryBadge(Icons.Filled.SignalCellularAlt, Color(0xFF4285F4), lucideRes = LucideR.drawable.lucide_ic_signal),
+    "launcher" to CategoryBadge(Icons.Filled.Home, Color(0xFFFF9800), lucideRes = LucideR.drawable.lucide_ic_house),
+    "aod" to CategoryBadge(Icons.Filled.BrightnessMedium, Color(0xFF9C27B0), lucideRes = LucideR.drawable.lucide_ic_sun_medium),
+    "lock_screen" to CategoryBadge(Icons.Filled.Lock, Color(0xFF00BCD4), lucideRes = LucideR.drawable.lucide_ic_lock),
+    "application" to CategoryBadge(Icons.Filled.Apps, Color(0xFF3F51B5), lucideRes = LucideR.drawable.lucide_ic_layout_grid),
+    "miscellaneous" to CategoryBadge(Icons.Filled.MoreHoriz, Color(0xFF607D8B), lucideRes = LucideR.drawable.lucide_ic_ellipsis),
+    "floating_window" to CategoryBadge(Icons.Filled.PictureInPictureAlt, Color(0xFF00897B), lucideRes = LucideR.drawable.lucide_ic_picture_in_picture_2),
 )
 
 /** 页标题：登记在覆盖表的页取固定字符串资源，其余取宿主 App 标签（android_related 取 "android" 的标签） */
-internal fun pageTitle(context: Context, spec: ScopePageSpec): String {
-    ScopePageRegistry.treeTitleRes[spec.pageKey]?.let { return context.getString(it) }
+internal fun pageTitle(context: Context, spec: PageSpec): String {
+    PageRegistry.treeTitleRes[spec.pageKey]?.let { return context.getString(it) }
     val pack = spec.displayPackName ?: if (spec.pageKey == "android_related") "android" else spec.packName
     return AppUtils(context).getAppLabel(pack).toString()
 }
@@ -76,7 +79,7 @@ internal fun pageTitle(context: Context, spec: ScopePageSpec): String {
 /**
  * 功能页两类数据的快照：功能树行 + 全屏搜索索引。
  *
- * 两者共用同一轮 [ScopePageRegistry.buildIndex] 结果（每页只跑一次偏好 DSL），
+ * 两者共用同一轮 [PageRegistry.buildIndex] 结果（每页只跑一次偏好 DSL），
  * 因此「启动期把搜索索引也一起预取」不会让构建成本再翻一倍。
  * data class 是为了让结构相同的重算结果不触发重新组合（[FunctionPageData] 用它去重）。
  */
@@ -137,24 +140,24 @@ internal object FunctionPageData {
         }
     }
 
-    /** 单轮构建：功能树行 + 全屏搜索索引（每页只跑一次 [ScopePageRegistry.buildIndex]） */
+    /** 单轮构建：功能树行 + 全屏搜索索引（每页只跑一次 [PageRegistry.buildIndex]） */
     internal fun buildSnapshot(context: Context): FunctionPageSnapshot {
-        val specs = ScopePageRegistry.all()
+        val specs = PageRegistry.all()
         val indexed = LinkedHashMap<String, IndexedPage>(specs.size)
         specs.forEach { spec ->
             // 手动隐藏 / 单 App 作用域未安装的页不入索引：功能树与全屏搜索用的是同一个判据
             runCatching {
                 if (!spec.isVisible(context)) return@runCatching
-                if (!ScopePageRegistry.isScopeAppPresent(context, spec)) return@runCatching
+                if (!PageRegistry.isScopeAppPresent(context, spec)) return@runCatching
                 indexed[spec.pageKey] =
-                    IndexedPage(pageTitle(context, spec), ScopePageRegistry.buildIndex(context, spec))
+                    IndexedPage(pageTitle(context, spec), PageRegistry.buildIndex(context, spec))
             }.onFailure { LogUtils.e("FunctionPageData", "index $" + "{spec.pageKey}", it.toString(), true) }
         }
-        val rows = ScopePageRegistry.treeOrder.mapNotNull { key ->
-            val spec = ScopePageRegistry[key] ?: return@mapNotNull null
+        val rows = PageRegistry.treeOrder.mapNotNull { key ->
+            val spec = PageRegistry[key] ?: return@mapNotNull null
             val page = indexed[key] ?: return@mapNotNull null
             // 自带整页渲染的特殊页（暗色模式列表/意图/自定义浮窗等）不声明共享行、索引恒空，
-            // 空索引不代表不可见；判据与 ScopePageRegistry.hasVisibleContent 一致
+            // 空索引不代表不可见；判据与 PageRegistry.hasVisibleContent 一致
             if (page.index.isEmpty() && !spec.selfRendered) return@mapNotNull null
             val summary = rowSummary(page.index)
             val packName = rowIconPackName(key, spec)

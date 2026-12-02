@@ -12,16 +12,14 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class RemoveBatteryTemperatureControl(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         //Source ThermalControlHandler / ThermalControllHandler
         dexKitBridge.findClass {
             matcher {
-            addFieldForType(classOf<Context>())
+                addFieldForType(classOf<Context>())
 //                addFieldForType(Looper::class.java)
                 addMethod { name("handleMessage") }
 //                usingStrings("ThermalControllHandler")

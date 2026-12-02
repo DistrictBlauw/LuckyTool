@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.ui.compose.scopes.related
 
 import com.luckyzyx.luckytool.R
-import com.luckyzyx.luckytool.ui.compose.scopes.ScopePageSpec
+import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A12
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
@@ -14,7 +14,7 @@ import com.luckyzyx.luckytool.utils.arraySummaryLine
  */
 object AndroidRelatedPage {
 
-    val spec = ScopePageSpec(
+    val spec = PageSpec(
         pageKey = "android_related",
         prefsName = ModulePrefs,
         packName = "system",
@@ -22,7 +22,7 @@ object AndroidRelatedPage {
         scopes = arrayOf("system"),
         restartEnabled = true,
     ) {
-        val c = requireNotNull(context) { "ScopeScreen 未注入 Context" }
+        val c = requireNotNull(context) { "PageScreen 未注入 Context" }
         switch(
             key = "remove_gms_usage_restrictions",
             title = c.getString(R.string.remove_gms_usage_restrictions),
@@ -52,6 +52,11 @@ object AndroidRelatedPage {
             )
         }
         switch(
+            key = "usb_debugging_auto_authorize",
+            title = c.getString(R.string.usb_debugging_auto_authorize),
+            summary = c.getString(R.string.usb_debugging_auto_authorize_summary),
+        )
+        switch(
             key = "disable_long_press_home_key_start_speech_asssist",
             title = c.getString(R.string.disable_long_press_home_key_start_speech_asssist),
             summary = c.getString(R.string.need_restart_system),
@@ -67,27 +72,28 @@ object AndroidRelatedPage {
                 c.getString(R.string.need_restart_system),
             ),
         )
-        category("LTPO")
-        list(
-            key = "set_ltpo_refresh_rate_mode",
-            title = c.getString(R.string.set_ltpo_refresh_rate_mode),
-            entries = c.resources.getStringArray(R.array.set_ltpo_refresh_rate_mode_entries),
-            entryValues = arrayOf("0", "1", "2"),
-            default = "0",
-            summary = arraySummaryLine(
-                c.getString(R.string.current_mode) + ": %s",
-                c.getString(R.string.need_restart_system),
-            ),
-        )
-        if (state.getString("set_ltpo_refresh_rate_mode", "0") == "1") {
-            switch(
-                key = "enable_full_brightness_refresh_rate_minimum_one",
-                title = c.getString(R.string.enable_full_brightness_refresh_rate_minimum_one),
+        group(title = "LTPO") {
+            list(
+                key = "set_ltpo_refresh_rate_mode",
+                title = c.getString(R.string.set_ltpo_refresh_rate_mode),
+                entries = c.resources.getStringArray(R.array.set_ltpo_refresh_rate_mode_entries),
+                entryValues = arrayOf("0", "1", "2"),
+                default = "0",
                 summary = arraySummaryLine(
-                    c.getString(R.string.enable_full_brightness_refresh_rate_minimum_one_summary),
+                    c.getString(R.string.current_mode) + ": %s",
                     c.getString(R.string.need_restart_system),
                 ),
             )
+            if (state.getString("set_ltpo_refresh_rate_mode", "0") == "1") {
+                switch(
+                    key = "enable_full_brightness_refresh_rate_minimum_one",
+                    title = c.getString(R.string.enable_full_brightness_refresh_rate_minimum_one),
+                    summary = arraySummaryLine(
+                        c.getString(R.string.enable_full_brightness_refresh_rate_minimum_one_summary),
+                        c.getString(R.string.need_restart_system),
+                    ),
+                )
+            }
         }
     }
 }

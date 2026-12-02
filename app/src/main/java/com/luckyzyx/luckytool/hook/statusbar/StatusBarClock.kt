@@ -21,13 +21,11 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.is24
 import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.Calendar
 import java.util.Date
 import java.util.Timer
 import java.util.TimerTask
 
-@Obfuscate
 class StatusBarClock : YukiBaseHooker() {
 
     val clockMode = preferences(ModulePrefs).getString("statusbar_clock_mode", "0")
@@ -107,21 +105,20 @@ class StatusBarClock : YukiBaseHooker() {
                     }, 1000 - System.currentTimeMillis() % 1000, 1000)
                 }
             }
-            firstMethod { name = "getSmallTime"; returnType = CharSequence::class }.hook {
-                after {
-                    val clockView = instance<TextView>().apply {
-                        val clockName = safeOfNull { resources.getResourceEntryName(id) }
-                        if (clockName != "clock") return@after
-                        initView()
-                    }
-                    val context = clockView.context
-                    val mCalendar = firstField { name = "mCalendar" }.of(instance).get<Calendar>()
-                    val nowTime = mCalendar?.time ?: Date()
-                    result = when (clockMode) {
-                        "1" -> getDate(context, nowTime) + newline + getTime(context, nowTime)
-                        "2" -> formatDate(getFormat(context, customFormat, nowTime), nowTime)
-                        else -> return@after
-                    }
+            firstMethod { name = "getSmallTime"; returnType = CharSequence::class }.intercept {
+                val original = proceed()
+                val clockView = instance<TextView>().apply {
+                    val clockName = safeOfNull { resources.getResourceEntryName(id) }
+                    if (clockName != "clock") return@intercept original
+                    initView()
+                }
+                val context = clockView.context
+                val mCalendar = firstField { name = "mCalendar" }.of(instance).get<Calendar>()
+                val nowTime = mCalendar?.time ?: Date()
+                when (clockMode) {
+                    "1" -> getDate(context, nowTime) + newline + getTime(context, nowTime)
+                    "2" -> formatDate(getFormat(context, customFormat, nowTime), nowTime)
+                    else -> original
                 }
             }
             firstMethodOrNull { name = "onMeasure" }?.hook {
@@ -145,8 +142,7 @@ class StatusBarClock : YukiBaseHooker() {
         ).toClass().resolve().apply {
             firstMethod {
                 name { it.startsWith("onConfig") && it.endsWith("Changed") }
-            }.hook {
-                intercept()
+            }.intercept {
             }
             if (osCode >= 33) {
                 //StatClock 未开秒时把整段文本交给 paint.measureText 测量，多排文本（双排或自定义格式里带换行）的

@@ -34,9 +34,7 @@ import com.luckyzyx.luckytool.utils.LauncherBackupPrefs
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookLauncher : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -63,9 +61,30 @@ object HookLauncher : YukiBaseHooker() {
                 loadHooker(UnlockTaskLocks(dexKitBridge))
             }
 
+            //允许锁定或解锁已排除活动（C17 起 AppLock 类名与方法名都被混淆，需要 DexKit 按签名定位）
+            if (preferences(ModulePrefs).getBoolean("allow_locking_unlocking_of_excluded_activity", false)) {
+                loadHooker(AllowLockingUnLockingOfExcludedActivity(dexKitBridge))
+            }
+
             //设置桌面布局行列数
             if (preferences(ModulePrefs).getBoolean("launcher_layout_enable", false)) {
                 loadHooker(LauncherLayoutRowColume(dexKitBridge))
+            }
+
+            //桌面图标相关（图标尺寸在 17.x 需要 DexKit 定位混淆后的类）
+            loadHooker(HookOplusBubbleTextView(dexKitBridge))
+
+            //启用Docker背景显示（模糊没有背景可模糊，所以只开模糊时也加载它补建）
+            val dockerBackgroundEnabled =
+                preferences(ModulePrefs).getBoolean("enable_docker_background", false)
+            val dockerBackgroundBlurEnabled =
+                preferences(ModulePrefs).getBoolean("force_enable_docker_background_blur", false)
+            if (osCode >= 26 && (dockerBackgroundEnabled || dockerBackgroundBlurEnabled)) {
+                loadHooker(EnableDockerBackground)
+            }
+            //强制启用Docker背景模糊（C17 起 ScreenUtils 类名与方法名被混淆，需要 DexKit 定位）
+            if (osCode >= 26 && dockerBackgroundBlurEnabled) {
+                loadHooker(ForceEnableDockerBackgroundBlur(dexKitBridge))
             }
         }
 
@@ -80,9 +99,6 @@ object HookLauncher : YukiBaseHooker() {
 
         //堆叠布局
 //        loadHooker(StackedTaskLayout)
-
-        //桌面图标相关
-        loadHooker(HookOplusBubbleTextView)
 
 
         //移除文件夹名称输入限制
@@ -104,18 +120,6 @@ object HookLauncher : YukiBaseHooker() {
         //移除最近任务列表底部APP图标
         if (preferences(ModulePrefs).getBoolean("remove_bottom_app_icon_of_recent_task_list", false)) {
             loadHooker(RemoveBottomAppIconOfRecentTaskList)
-        }
-        //启用Docker背景显示
-        if (preferences(ModulePrefs).getBoolean("enable_docker_background", false)) {
-            if (osCode >= 26) loadHooker(EnableDockerBackground)
-        }
-        //强制启用Docker背景模糊
-        if (preferences(ModulePrefs).getBoolean("force_enable_docker_background_blur", false)) {
-            if (osCode >= 37) loadHooker(ForceEnableDockerBackgroundBlur)
-        }
-        //允许锁定或解锁已排除活动
-        if (preferences(ModulePrefs).getBoolean("allow_locking_unlocking_of_excluded_activity", false)) {
-            loadHooker(AllowLockingUnLockingOfExcludedActivity)
         }
         //移除App更新圆点
         if (osCode >= 33) loadHooker(RemoveAppUpdateGreenDot)

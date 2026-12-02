@@ -19,7 +19,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,10 +40,6 @@ import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
 import com.luckyzyx.luckytool.ui.shell.ShellBadgeState
 import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
-import com.luckyzyx.luckytool.ui.shell.LocalPagerInterceptionMode
-import com.luckyzyx.luckytool.ui.shell.PagerModeCrossAxis
-import com.luckyzyx.luckytool.ui.shell.PagerModeIosLike
-import com.luckyzyx.luckytool.ui.shell.PagerModeNative
 import com.luckyzyx.luckytool.ui.theme.AppSettings
 import com.luckyzyx.luckytool.ui.theme.ColorMode
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
@@ -70,10 +65,10 @@ class MainPagerTest {
         for ((mode, floating, style) in listOf(
             Triple(UiMode.Material, false, FloatingBottomBarStyle.Classic),
             Triple(UiMode.Material, true, FloatingBottomBarStyle.Classic),
-            Triple(UiMode.Material, true, FloatingBottomBarStyle.IosLike),
+            Triple(UiMode.Material, true, FloatingBottomBarStyle.LiquidGlass),
             Triple(UiMode.Coui, false, FloatingBottomBarStyle.Classic),
             Triple(UiMode.Coui, true, FloatingBottomBarStyle.Classic),
-            Triple(UiMode.Coui, true, FloatingBottomBarStyle.IosLike),
+            Triple(UiMode.Coui, true, FloatingBottomBarStyle.LiquidGlass),
         )) {
             PagerHost(mode, floating, floatingStyle = style).use { h ->
                 assertEquals(2, h.state.pagerState.settledPage)
@@ -111,7 +106,7 @@ class MainPagerTest {
     @Test
     @Config(sdk = [35])
     fun `liquid glass bottom bar shares the same pager navigation`() {
-        PagerHost(UiMode.Coui, floating = true, floatingStyle = FloatingBottomBarStyle.IosLike, blur = true).use { h ->
+        PagerHost(UiMode.Coui, floating = true, floatingStyle = FloatingBottomBarStyle.LiquidGlass, blur = true).use { h ->
             h.ui.clickLabel("其他")
             h.ui.advance()
             h.assertSettled(0)
@@ -124,44 +119,31 @@ class MainPagerTest {
     }
 
     @Test
-    fun `all gesture modes allow resting horizontal paging and leave vertical scroll to the list`() {
-        for (mode in listOf(PagerModeNative, PagerModeCrossAxis, PagerModeIosLike)) {
-            PagerHost().use { h ->
-                h.gestureMode = mode
-                h.ui.advance()
-                h.ui.drag(410f, 300f, 410f, 300f)
-                assertEquals("Paging must not consume row taps", 1, h.clicks[MainTab.Home])
-                h.ui.drag(410f, 1300f, 410f, 450f)
-                h.assertSettled(2)
-                assertTrue(h.lists.getValue(MainTab.Home).firstVisibleItemIndex > 0)
-                h.ui.drag(700f, 800f, 120f, 800f)
-                h.assertSettled(3)
-                h.ui.drag(120f, 800f, 700f, 800f)
-                h.assertSettled(2)
-                assertTrue("Returning must preserve the list position", h.lists.getValue(MainTab.Home).firstVisibleItemIndex > 0)
-            }
+    fun `resting horizontal paging leaves row taps and vertical scroll to the list`() {
+        PagerHost().use { h ->
+            h.ui.advance()
+            h.ui.drag(410f, 300f, 410f, 300f)
+            assertEquals("Paging must not consume row taps", 1, h.clicks[MainTab.Home])
+            h.ui.drag(410f, 1300f, 410f, 450f)
+            h.assertSettled(2)
+            assertTrue(h.lists.getValue(MainTab.Home).firstVisibleItemIndex > 0)
+            h.ui.drag(700f, 800f, 120f, 800f)
+            h.assertSettled(3)
+            h.ui.drag(120f, 800f, 700f, 800f)
+            h.assertSettled(2)
+            assertTrue("Returning must preserve the list position", h.lists.getValue(MainTab.Home).firstVisibleItemIndex > 0)
         }
     }
 
     @Test
-    fun `cross-axis interrupts list momentum while iOS mode requires a second horizontal swipe`() {
+    fun `horizontal drag interrupts list momentum and turns the page in one stroke`() {
         for (appearance in UiMode.entries) {
-            for (mode in listOf(PagerModeCrossAxis, PagerModeIosLike)) {
-                PagerHost(appearance).use { h ->
-                    h.gestureMode = mode
-                    h.ui.advance()
-                    h.ui.drag(410f, 1400f, 410f, 350f, holdBeforeUp = false, settle = false)
-                    assertTrue("The scenario must start with list momentum", h.lists.getValue(MainTab.Home).isScrollInProgress)
-                    h.ui.drag(700f, 800f, 120f, 800f)
-                    if (mode == PagerModeCrossAxis) {
-                        h.assertSettled(3)
-                    } else {
-                        h.assertSettled(2)
-                        assertFalse(h.lists.getValue(MainTab.Home).isScrollInProgress)
-                        h.ui.drag(700f, 800f, 120f, 800f)
-                        h.assertSettled(3)
-                    }
-                }
+            PagerHost(appearance).use { h ->
+                h.ui.advance()
+                h.ui.drag(410f, 1400f, 410f, 350f, holdBeforeUp = false, settle = false)
+                assertTrue("The scenario must start with list momentum", h.lists.getValue(MainTab.Home).isScrollInProgress)
+                h.ui.drag(700f, 800f, 120f, 800f)
+                h.assertSettled(3)
             }
         }
     }
@@ -278,9 +260,9 @@ class MainPagerTest {
     fun `floating bars keep five accessible targets at maximum scale on narrow screens`() {
         for ((appearance, style) in listOf(
             UiMode.Material to FloatingBottomBarStyle.Classic,
-            UiMode.Material to FloatingBottomBarStyle.IosLike,
+            UiMode.Material to FloatingBottomBarStyle.LiquidGlass,
             UiMode.Coui to FloatingBottomBarStyle.Classic,
-            UiMode.Coui to FloatingBottomBarStyle.IosLike,
+            UiMode.Coui to FloatingBottomBarStyle.LiquidGlass,
         )) {
             for (direction in LayoutDirection.entries) {
                 for (color in listOf(ColorMode.LIGHT, ColorMode.DARK)) {
@@ -363,14 +345,126 @@ class MainPagerTest {
             }
         }
     }
+
+    /** 两种悬浮形态各自的高亮块测试标签：材质版叫 materialFloatingIndicator，液态玻璃叫 floatingBarIndicator。 */
+    private val floatingIndicatorTags = setOf("materialFloatingIndicator", "floatingBarIndicator")
+
+    /** 高亮必须落在 [tab] 上：选中语义在它的标签上，滑块中心与它的图标中心对齐。 */
+    private fun assertHighlight(ui: ComposeGestureHost, tab: MainTab) {
+        val label = ui.activity.getString(tab.labelRes)
+        val icon = requireNotNull(ui.nodes().firstOrNull {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+        }) { "缺少标签 $label 的图标" }
+        val selected = requireNotNull(ui.nodes().firstOrNull {
+            it.config.getOrNull(SemanticsProperties.Role) == Role.Tab &&
+                it.config.getOrNull(SemanticsActions.OnClick)?.action != null &&
+                it.config.getOrNull(SemanticsProperties.Selected) == true
+        }) { "底栏没有声明为选中的标签" }
+        assertTrue(
+            "选中语义应落在 $label 所在标签上：${selected.boundsInRoot} vs ${icon.boundsInRoot}",
+            selected.boundsInRoot.contains(icon.boundsInRoot.center),
+        )
+        assertEquals(
+            "滑块中心必须与 $label 所在标签对齐",
+            selected.boundsInRoot.center.x,
+            ui.nodes().first {
+                it.config.getOrNull(SemanticsProperties.TestTag) in floatingIndicatorTags
+            }.boundsInRoot.center.x,
+            1f,
+        )
+    }
+
+    @Test
+    fun `switching floating style at runtime keeps the selected tab highlighted`() {
+        listOf(false, true).forEach { blur -> PagerHost(floating = true, blur = blur).use { h ->
+            h.ui.clickLabel("设置")
+            h.ui.advance()
+            h.assertSettled(4)
+            assertHighlight(h.ui, MainTab.Setting)
+            h.floatingStyle = FloatingBottomBarStyle.LiquidGlass
+            h.ui.advance()
+            h.assertSettled(4)
+            assertHighlight(h.ui, MainTab.Setting)
+            h.ui.clickLabel("主页")
+            h.ui.advance()
+            h.assertSettled(2)
+            assertHighlight(h.ui, MainTab.Home)
+            h.floatingStyle = FloatingBottomBarStyle.Classic
+            h.ui.advance()
+            h.assertSettled(2)
+            assertHighlight(h.ui, MainTab.Home)
+            h.ui.clickLabel("功能")
+            h.ui.advance()
+            h.assertSettled(1)
+            assertHighlight(h.ui, MainTab.Function)
+        } }
+    }
+
+    @Test
+    fun `style switched while the shell is stopped keeps the selected tab highlighted`() {
+        PagerHost(floating = true).use { h ->
+            h.ui.clickLabel("设置")
+            h.ui.advance()
+            h.assertSettled(4)
+            assertHighlight(h.ui, MainTab.Setting)
+            // 主题页在独立 Activity 里写字，主壳此时已 stop：恢复后必须按新样式重画，
+            // 且选中态仍在切样式前那个标签上，之后点标签高亮要继续跟手。
+            h.ui.controller.pause().stop()
+            h.floatingStyle = FloatingBottomBarStyle.LiquidGlass
+            h.ui.controller.start().resume()
+            h.ui.advance()
+            h.assertSettled(4)
+            assertHighlight(h.ui, MainTab.Setting)
+            h.ui.clickLabel("主页")
+            h.ui.advance()
+            h.assertSettled(2)
+            assertHighlight(h.ui, MainTab.Home)
+        }
+    }
+
+    @Test
+    fun `pointer taps keep the highlight on the tapped tab after a style switch`() {
+        PagerHost(floating = true).use { h ->
+            // 真机点标签走的是底栏的拖拽手势（onDragStarted/onDragStopped），不是语义点击，
+            // 所以这里用零距离拖拽复现，避免只测到语义 onClick 那条路。
+            fun center(label: String) = h.ui.nodes().first {
+                it.boundsInRoot.width > 0 && it.boundsInRoot.top > 1200f &&
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+            }.boundsInRoot.center
+            fun tap(label: String) {
+                val at = center(label)
+                h.ui.drag(at.x, at.y, at.x, at.y)
+                h.ui.advance()
+            }
+            tap("设置")
+            h.assertSettled(4)
+            assertHighlight(h.ui, MainTab.Setting)
+            for (style in listOf(FloatingBottomBarStyle.LiquidGlass, FloatingBottomBarStyle.Classic)) {
+                h.floatingStyle = style
+                h.ui.advance()
+                h.assertSettled(4)
+                assertHighlight(h.ui, MainTab.Setting)
+                tap("主页")
+                h.assertSettled(2)
+                assertHighlight(h.ui, MainTab.Home)
+                tap("功能")
+                h.assertSettled(1)
+                assertHighlight(h.ui, MainTab.Function)
+                tap("设置")
+                h.assertSettled(4)
+                assertHighlight(h.ui, MainTab.Setting)
+            }
+        }
+    }
+
     @Test
     @Config(sdk = [31, 32, 35])
-    fun `floating pointer taps and iOS drag selection work across effect support levels`() {
+    fun `floating pointer taps and drag selection work across effect support levels`() {
         for ((mode, style) in listOf(
             UiMode.Material to FloatingBottomBarStyle.Classic,
-            UiMode.Material to FloatingBottomBarStyle.IosLike,
+            UiMode.Material to FloatingBottomBarStyle.LiquidGlass,
             UiMode.Coui to FloatingBottomBarStyle.Classic,
-            UiMode.Coui to FloatingBottomBarStyle.IosLike,
+            UiMode.Coui to FloatingBottomBarStyle.LiquidGlass,
         )) {
             PagerHost(mode, floating = true, floatingStyle = style, blur = true).use { h ->
                 // COUI 页签只有标题文字，Material 悬浮底栏只有图标描述；页面上方的同名标题也要排除。
@@ -399,7 +493,7 @@ class MainPagerTest {
         for (direction in LayoutDirection.entries) {
             PagerHost(floating = true, direction = direction).use { h ->
                 fun sliderX() = h.ui.nodes().first {
-                    it.config.getOrNull(SemanticsProperties.TestTag) == "materialFloatingIndicator"
+                    it.config.getOrNull(SemanticsProperties.TestTag) in floatingIndicatorTags
                 }.boundsInRoot.center.x
                 fun tabCenter(label: String) = h.ui.nodes().first {
                     it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true &&
@@ -441,7 +535,6 @@ class MainPagerTest {
         var blur by mutableStateOf(blur)
         var mode by mutableStateOf(mode)
         var floating by mutableStateOf(floating)
-        var gestureMode by mutableIntStateOf(PagerModeCrossAxis)
         var active by mutableStateOf(true)
         lateinit var state: MainPagerState
         val lists = mutableMapOf<MainTab, LazyListState>()
@@ -461,7 +554,6 @@ class MainPagerTest {
                     LocalEnableFloatingBottomBar provides this.floating,
                     LocalFloatingBottomBarStyle provides this.floatingStyle,
                     LocalEnableBlur provides this.blur,
-                    LocalPagerInterceptionMode provides gestureMode,
                 ) {
                     AppTheme(AppSettings(colorMode = color, dynamicColor = false), uiMode = this.mode) {
                         val pager = rememberPagerState(initialPage = 2) { MainTab.entries.size }
@@ -490,7 +582,7 @@ class MainPagerTest {
                                         )
                                     }
                                 }
-                                // Match ScopeScreen's separate list nodes while retaining their shared state.
+                                // Match PageScreen's separate list nodes while retaining their shared state.
                                 if (this.mode == UiMode.Coui) {
                                     LazyColumn(
                                         state = list,

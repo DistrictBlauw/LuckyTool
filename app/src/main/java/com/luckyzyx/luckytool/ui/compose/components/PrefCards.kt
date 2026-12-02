@@ -1,235 +1,164 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.itos.coui.effect.couiButtonFeedback
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.switch.CouiSwitchDefaults
-import com.itos.coui.switch.Switch as CouiSwitch
-import com.itos.coui.theme.CouiTheme
-import com.luckyzyx.luckytool.ui.compose.components.AppItem
-import com.luckyzyx.luckytool.ui.compose.components.AppListItem
-import com.luckyzyx.luckytool.ui.compose.components.material.MaterialPrefCardScope
-import com.luckyzyx.luckytool.ui.compose.components.AppSwitchItem
-import com.luckyzyx.luckytool.ui.theme.LocalUiMode
-import com.luckyzyx.luckytool.ui.theme.UiMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luckyzyx.luckytool.utils.PrefState
 
 /**
  * 卡片行 / 卡原语，支持分段卡片与独立卡片。
  *
- * **「设置区块」的唯一 API 是 `PrefScope` DSL**（`group()` / `category()` / `switch()` / `click()` / `list()` /
- * `custom()`，见 `ui/compose/components/PrefScope.kt`）—— 所有标准设置页与作用域页都走它。
- * 本文件只保留 `custom()` 逃生舱（无法走 DSL 的自定义控件里的单行 / 单卡）所需的原始行 / 卡原语：
- * [PrefGroup] + [PrefRow] + [PrefSwitchRow]（组内行，形状由所属 [PrefGroup] 决定）、
- * [PrefCard] + [PrefSwitchCard]（不属于任何分段组的独立卡片）、[PrefIcon]（行首图标）、
- * [PrefColorPreview]（行尾颜色预览色块）。
+ * **分组只有一个入口、一份实现**：[PrefGroup] 与 DSL 的 group() 都落到 [PrefSectionRows]，
+ * 区别只在位置 —— group() 把行拆成 LazyColumn 的逐行 item（逐行动画、搜索高亮、槽位定位靠它），
+ * [PrefGroup] 把整组一次性交给渲染层。页面是 PageScreen 时优先写 group()。
  *
- * UI 线分派：material 线用 `Segmented*` 原语 + `MaterialTheme`；
- * COUI 线用 `com.itos.coui.layout.Item` + `couiButtonFeedback`；分派开关统一读 [LocalUiMode]。
+ * **行只有一套写法**：两个位置都写 DSL 行 —— switch() / check() / select() / list() / slider() /
+ * editText() / page() / click() / note() / custom()，一段分组内容可以在两处之间原样搬动；
+ * 自定义 composable 就是一行，用 custom() 装，不要另立「行原语 + item {}」的写法。
+ *
+ * [PrefGroup] 必须给 state：行读写哪个偏好文件由它决定，即使这一段全是展示行也照传所在页面的 state。
+ *
+ * 本文件其余部分是 custom() 逃生舱里的卡原语：[PrefCard] + [PrefSwitchCard]
+ *（不属于任何分段组的独立卡片）、[PrefIcon]（行首图标）、[PrefColorPreview]（行尾颜色预览色块）。
+ * 行本身（[PrefRow] / [PrefSwitchRow] / [PrefCheckRow] / [PrefSelectRow]）在 PrefRows.kt。
+ *
+ * 外观线分派：字形、配色、按钮、滑条、卡片与分组的两个实现对象都在 components/style/，
+ * 本文件与 PrefRows.kt 只把调用转给 [currentPrefStyle]，因此新增一种外观样式时只写一个新的
+ * [PrefStyle] 实现、在 currentPrefStyle() 里接一条分支，页面与这里的原语都不用改。
+ *
+ * **版式三层归属**（页面 / 分组 / 行各管一段，跨层补就会叠内缩、叠卡片）：
+ * 1. 页面：只决定分组的先后与分组之外的内容，整页不判外观线；需要与卡片左右对齐时用 [pageInset]；
+ * 2. 分组：唯一入口是 DSL 的 group() 与本文件的 [PrefGroup]（两者都落到 [PrefSectionRows]），
+ *    标题 / 说明 / 卡片 / 行间分隔线 / 分组上沿留白都在那里给；
+ * 3. 行：偏好行写 switch() / check() / select() / list() / editText() / page()，其余写 click() / note() /
+ *    custom()；custom() 的内容里才用 [PrefRow] / [PrefSwitchRow] / [PrefCheckRow] / [PrefSelectRow]
+ *    （见 PrefRows.kt），行本身不再判外观线内缩。
+ *
+ * 特殊组件（滑条、图表、自定义卡）放 custom() / fullContent —— 那是 DSL 的正规逃生舱：
+ * 只放内容与交互，卡片、分组标题、分组间距仍由上面分层给。
  */
 
 /**
- * 分段卡片组：组内连续条目合并成一张连续卡片
- * （首条上端、尾条下端 16dp 外圆角，组内条目不设圆角与间距，显隐带弹性过渡）。
+ * 设置区块（组合位置）：行与 DSL 页面里的 group() 一字不差，渲染也同一份 [PrefSectionRows]。
  *
- * 组容器由 [PrefCardScope] 的实现分派：material 线走 `MaterialGroup` 动态重放
- * （保留弹性显隐过渡），COUI 线走 [CouiPrefCardScope]（首条 16dp 组间距 + 24dp 圆角切片）。
- *
- * 用法：
- * ```
- * PrefGroup {
- *     item { PrefSwitchRow("标题", checked = a, onCheckedChange = { ... }) }
- *     item { PrefSwitchRow("标题2", checked = b, onCheckedChange = { ... }) }
+ * PrefGroup(state = state, title = "标题", summary = "说明") {
+ *     switch("key", "开关")
+ *     if (state.getBoolean("advanced", false)) {   // 条件行：偏好写入后自动重求值
+ *         slider("level", "等级", 1..5)
+ *     }
+ *     custom { MyChart() }                          // 自定义 composable 就是一行
  * }
- * ```
+ *
+ * 与 group() 的差别只在承载方式：group() 逐行进 LazyColumn（行级 animateItem、搜索高亮、
+ * 槽位滚动定位都靠它），本函数把整组一次性交给 [PrefSectionRows]（一张卡，行级显隐仍有动画，
+ * 但没有逐行 item 动画与搜索定位）。参数与 group() 一致，只多出 state —— 行读写哪个偏好文件由它决定。
+ *
+ * 版式归属：水平内缩与分组上沿留白都由本入口给（COUI 线卡片自带内缩，material 线这里补 16dp），
+ * 调用方不要再加水平 padding（会叠成 32dp），也不要在相邻分组之间插 Spacer。
+ *
+ * @param state 行的读写源；同时订阅它的 [PrefState.revision]，条件行才会随偏好写入重求值
+ * @param sendValue 写值后给宿主进程的通知，含义与 PageScreen 的 sendValue 相同
+ * @param onNavigate page 行（页面跳转）的目标解析，不给则该行不出现
  */
 @Composable
 fun PrefGroup(
-    modifier: Modifier = Modifier,
-    content: PrefCardScope.() -> Unit,
+    state: PrefState,
+    title: String? = null,
+    summary: String? = null,
+    footer: String? = null,
+    sendValue: (key: String, value: Any) -> Unit = { _, _ -> },
+    onNavigate: ((target: String, title: String?) -> Unit)? = null,
+    content: PrefPageBuilder.() -> Unit,
 ) {
-    val uiMode = LocalUiMode.current
-    val scope: PrefCardScope = when (uiMode) {
-        // COUI 线按「卡片切片」逐条渲染：首条上圆角、尾条下圆角、组内直边
-        UiMode.Coui -> CouiPrefCardScope()
-        else -> MaterialPrefCardScope()
-    }
-    content(scope)
-    scope.render(modifier = modifier)
-}
+    // 必须读取 .value：只调用 collectAsStateWithLifecycle() 并丢弃返回值不会建立快照订阅，
+    // 组内 if (state.getXxx(...)) 这类条件行就再也不会随偏好写入重求值。
+    val revisionState = state.revision.collectAsStateWithLifecycle()
+    revisionState.value
 
-/** COUI 线的分段卡片组：只收集条目，渲染时按可见顺序逐条产出卡片切片 */
-private class CouiPrefCardScope : PrefCardScope {
-    private val collected = PrefCardEntries()
+    // 复用页面 DSL 的构建器：行 API、行原语、写值语义因此只有一份，不需要在这里重写一遍
+    val builder = remember(state) { PrefPageBuilder(state) }
+    builder.sendValue = sendValue
+    builder.navigate = onNavigate
+    builder.context = LocalContext.current.applicationContext
+    builder.highlightSlot.value = null
+    builder.beginBuild()
+    builder.content()
+    builder.computeSegments()
 
-    override fun item(key: Any?, visible: Boolean, content: @Composable () -> Unit) {
-        collected.add(key, visible, content)
-    }
-
-    @Composable
-    override fun render(modifier: Modifier) {
-        CouiPrefCardGroup(collected.entries, modifier)
-    }
+    PrefSectionRows(
+        title = title,
+        summary = summary,
+        footer = footer,
+        rows = builder.entries.map { entry ->
+            // 没给 itemKey 的行用槽位兜底：行 key 不带 null，显隐动画与列表复用才有稳定的键
+            PrefCardRow(key = entry.itemKey ?: entry.slot, visible = entry.visible) { entry.render(entry.slot) }
+        },
+    )
 }
 
 /**
- * COUI 线的分段卡片组容器：每行是一片带圆角与卡片底色的切片，行间由切片内的 CouiDivider 分隔。
+ * 分组渲染的唯一实现：[PrefGroup] 与 DSL 的 group() 都走这里，行由 [PrefCardRow] 描述。
  *
- * 整张卡片由一个 Column 切成多片而非一个 CouiGroup：条目各自带显隐动画，
- * 切片化后单条的进场/退场只影响自己所占的高度与圆角，不会牵动整卡。
+ * 版式差异（COUI 线一张卡 + 库的 Group；material 线分段圆角 + 自画标题与 footer）在
+ * [PrefStyle.Section] 的两个实现里；[PrefCardRow.background] 只在 COUI 线生效，用于搜索命中的行底色。
  */
 @Composable
-private fun CouiPrefCardGroup(entries: List<PrefCardEntry>, modifier: Modifier = Modifier) {
-    if (entries.none { it.visible }) return
-    val visibleCount = entries.count { it.visible }
-    Column(modifier = modifier.fillMaxWidth()) {
-        var visibleIndex = 0
-        entries.forEachIndexed { rawIndex, entry ->
-            val index = visibleIndex
-            if (entry.visible) visibleIndex++
-            // 首条留出与上一区块的组间距，其余条目直接贴合，视觉上是一张连续卡片
-            val gap = if (index == 0) CouiPageDefaults.groupSpacing else 0.dp
-            key(entry.key ?: rawIndex) {
-                AnimatedVisibility(
-                    visible = entry.visible,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    CouiScopeCard(
-                        index = index,
-                        count = visibleCount,
-                        highlighted = false,
-                        modifier = Modifier.padding(top = gap),
-                    ) {
-                        entry.content()
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 分段卡片组内的普通条目（形状由所属 [PrefGroup] 决定） */
-@Composable
-fun PrefRow(
-    title: String,
+internal fun PrefSectionRows(
+    rows: List<PrefCardRow>,
     modifier: Modifier = Modifier,
+    title: String? = null,
     summary: String? = null,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    footer: String? = null,
 ) {
-    if (LocalUiMode.current == UiMode.Coui) {
-        val colors = CouiPageDefaults.themeColors()
-        val dark = CouiTheme.isDark
-        val source = remember { MutableInteractionSource() }
-        // COUI Item 只提供单击：带长按的行改用 combinedClickable 自行挂手势，点击仍走同一交互源
-        val gesture = if (onLongClick != null) {
-            Modifier
-                .couiButtonFeedback(dark = dark, interactionSource = source, enabled = enabled, list = true)
-                .combinedClickable(
-                    interactionSource = source,
-                    indication = null,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onLongClick = onLongClick,
-                    onClick = { onClick?.invoke() },
-                )
-        } else {
-            Modifier
-        }
-        val summarySlot: (@Composable () -> Unit)? = summary?.let { text ->
-            { CouiRowSummary(text, enabled, colors) }
-        }
-        CouiItem(
-            modifier = modifier.then(gesture),
-            icon = leading,
-            onClick = if (onLongClick == null) onClick else null,
-            enabled = enabled,
-            title = { CouiRowTitle(title, enabled, colors) },
-            summary = summarySlot,
-            trailing = { trailing?.invoke() },
-        )
-    } else {
-        // Material 线专用：COUI 线已在上面的 CouiItem 分支返回，这里交给 M3 列表行渲染
-        AppListItem(
-            modifier = modifier,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            enabled = enabled,
-            headlineContent = { Text(title) },
-            // Material 线专用：标题与说明由 M3 列表行自绘文本槽，COUI 线走 CouiRowTitle / CouiRowSummary
-            supportingContent = summary?.let { { Text(it) } },
-            leadingContent = leading,
-            trailingContent = trailing,
-        )
-    }
+    currentPrefStyle().Section(rows = rows, modifier = modifier, title = title, summary = summary, footer = footer)
 }
 
-/** 设置入口的单色图标，使用当前外观的中性前景色和默认图标尺寸。 */
+/**
+ * 页内非分组内容的水平内缩：搜索栏、独立按钮、滑条卡、面板里的搜索框，都靠它把左右边界对到 [PrefGroup] 的卡片上。
+ *
+ * 全应用只有这一处给「内容对齐卡片边界」的数值 —— material 线分段卡与 COUI 库 Group 同为 16dp，两条线因此共用同一个数。
+ * **分组内容不要用它**：内缩已由 [PrefGroup] / DSL 的 group() 给，再套一层会叠成 32dp。
+ */
+internal val PageInset = 16.dp
+
+/** 见 [PageInset]。 */
+internal fun Modifier.pageInset(): Modifier = padding(horizontal = PageInset)
+
+/** 设置入口的单色图标：COUI 线用 [painter]（Lucide 资源），Material 线用 [icon]；二者至少提供一个。 */
 @Composable
-fun PrefIcon(icon: ImageVector) {
-    if (LocalUiMode.current == UiMode.Coui) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = CouiTheme.colorScheme.onSurface,
-        )
-    } else {
-        // Material 线专用：图标前景色取 M3 主题；COUI 线在上一分支已返回
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+fun PrefIcon(icon: ImageVector? = null, painter: Painter? = null) {
+    currentPrefStyle().Icon(icon = icon, painter = painter)
 }
 
-/** 行尾颜色预览的边长：与行尾图片缩略图 [PrefImagePreview] 的行高同取 40dp */
+/** 行尾颜色预览的边长：与行尾图片缩略图 PrefImagePreview 的行高同取 40dp */
 private val ColorPreviewSize = 40.dp
 
-/** 行尾颜色预览的圆角：正方形 + 6dp 圆角（与 [PrefImagePreview] 的圆角一致） */
+/** 行尾颜色预览的圆角：正方形 + 6dp 圆角（与 PrefImagePreview 的圆角一致） */
 private val ColorPreviewCornerRadius = 6.dp
 
 /**
  * 行尾颜色预览色块：正方形 + 圆角，用于颜色偏好条目右侧。
  *
- * 形态对齐 [PrefImagePreview]：同一 40dp 边长、同一 6dp 圆角，只是没有按图片比例拉宽，
+ * 形态对齐 PrefImagePreview：同一 40dp 边长、同一 6dp 圆角，只是没有按图片比例拉宽，
  * 因此是正方形 + 圆角而不是圆点、胶囊或宽扁的矩形。
  *
- * 描边不能取主题色的 `outline`：主题色本身可以选到白色，此时列表行与弹层都是浅色，
- * 白色描边等于没有描边，而这两个颜色偏好的默认值正是 `#FFFFFFFF`，色块会整块看不见。
+ * 描边不能取主题色的 outline：主题色本身可以选到白色，此时列表行与弹层都是浅色，
+ * 白色描边等于没有描边，而这两个颜色偏好的默认值正是 #FFFFFFFF，色块会整块看不见。
  */
 @Composable
 fun PrefColorPreview(
@@ -261,94 +190,24 @@ internal fun contrastBorder(color: Color): Color =
         Color.White.copy(alpha = 0.38f)
     }
 
-/** 分段卡片组内的开关条目：整行点击切换，尾部为 Expressive 开关 */
-@Composable
-fun PrefSwitchRow(
-    title: String,
-    checked: Boolean,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    if (LocalUiMode.current == UiMode.Coui) {
-        val colors = CouiPageDefaults.themeColors()
-        val dark = CouiTheme.isDark
-        val source = remember { MutableInteractionSource() }
-        val summarySlot: (@Composable () -> Unit)? = summary?.let { text ->
-            { CouiRowSummary(text, enabled, colors) }
-        }
-        // 整行 toggleable 承载点击切换，尾部开关只取视觉与拖动，两者共用同一个交互源
-        CouiItem(
-            modifier = modifier
-                .couiButtonFeedback(dark = dark, interactionSource = source, enabled = enabled, list = true)
-                .toggleable(
-                    value = checked,
-                    interactionSource = source,
-                    indication = null,
-                    enabled = enabled,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
-                ),
-            icon = leading,
-            title = { CouiRowTitle(title, enabled, colors) },
-            summary = summarySlot,
-            trailing = {
-                CouiSwitch(
-                    modifier = Modifier.padding(start = 16.dp),
-                    checked = checked,
-                    onCheckedChange = null,
-                    dark = dark,
-                    colors = CouiSwitchDefaults.colors(colors.accent, dark),
-                    enabled = enabled,
-                    interactionSource = source,
-                    onDragCheckedChange = onCheckedChange,
-                )
-            },
-        )
-    } else {
-        Box(modifier = modifier) {
-            AppSwitchItem(
-                title = title,
-                summary = summary,
-                checked = checked,
-                enabled = enabled,
-                leading = leading,
-                onCheckedChange = onCheckedChange,
-            )
-        }
-    }
-}
-
 /**
- * `custom()` 逃生舱里行内容的标准水平内缩包装，与 DSL 的 switch()/list()/click() 等分派一致：
- * material 线套 16dp 内缩（material 列表无水平 contentPadding，行需自带）；
- * COUI 线不套（CouiItem 自带 16dp 行内缩）。
+ * custom() 逃生舱里行内容的标准水平内缩包装，与 DSL 的 switch() / list() / click() 等分派一致。
+ *
+ * 补不补内缩由外观线决定（COUI 的 Item 自带 16dp 行内缩，material 列表行不带），
+ * 具体在 [PrefStyle.RowInset] 的实现里，调用方只管套上。
  */
 @Composable
 fun PrefRowInset(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (LocalUiMode.current == UiMode.Coui) {
-                    Modifier
-                } else {
-                    Modifier.padding(horizontal = 16.dp)
-                },
-            ),
-        content = content,
-    )
+    currentPrefStyle().RowInset(modifier = modifier, content = content)
 }
 
 /**
  * 独立卡片（不属于任何分段组时使用）。
- * 外观与主题页一致：Material（surfaceBright 容器 + 16dp 外圆角）/
- * COUI 整卡切片（`CouiPageDefaults.shape` 24dp 圆角 + 卡片底色）。
+ * 外观与主题页一致：material 线 surfaceBright 容器 + 16dp 外圆角（AppItem 单条分段卡），
+ * COUI 线整卡（24dp 圆角 + 卡片底色，不成组，故不套库的 Group）。
  */
 @Composable
 fun PrefCard(
@@ -360,31 +219,15 @@ fun PrefCard(
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    if (LocalUiMode.current == UiMode.Coui) {
-        // 单条即整张卡：调用方的 modifier 交给卡片（横向内缩与底色都在卡上），行内不再叠
-        CouiScopeCard(index = 0, count = 1, highlighted = false, modifier = modifier) {
-            PrefRow(
-                title = title,
-                summary = summary,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                enabled = enabled,
-                trailing = trailing,
-            )
-        }
-    } else {
-        AppItem(index = 0, count = 1) {
-            PrefRow(
-                title = title,
-                modifier = modifier,
-                summary = summary,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                enabled = enabled,
-                trailing = trailing,
-            )
-        }
-    }
+    currentPrefStyle().Card(
+        title = title,
+        modifier = modifier,
+        summary = summary,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        enabled = enabled,
+        trailing = trailing,
+    )
 }
 
 /** 独立开关卡片（不属于任何分段组时使用） */
@@ -397,26 +240,12 @@ fun PrefSwitchCard(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    if (LocalUiMode.current == UiMode.Coui) {
-        CouiScopeCard(index = 0, count = 1, highlighted = false, modifier = modifier) {
-            PrefSwitchRow(
-                title = title,
-                checked = checked,
-                summary = summary,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-            )
-        }
-    } else {
-        AppItem(index = 0, count = 1) {
-            PrefSwitchRow(
-                title = title,
-                checked = checked,
-                modifier = modifier,
-                summary = summary,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-            )
-        }
-    }
+    currentPrefStyle().SwitchCard(
+        title = title,
+        checked = checked,
+        modifier = modifier,
+        summary = summary,
+        enabled = enabled,
+        onCheckedChange = onCheckedChange,
+    )
 }

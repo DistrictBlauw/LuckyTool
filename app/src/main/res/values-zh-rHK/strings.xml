@@ -18,6 +18,8 @@
     <string name="use_dynamic_color_summary">使用動態取色</string>
     <string name="coui_follow_material_color">跟隨 Material 配色</string>
     <string name="coui_follow_material_color_summary">開啟後 COUI 使用上方取色設定；關閉則使用 COUI 自帶預設配色</string>
+    <string name="coui_contour_glow">輪廓光</string>
+    <string name="coui_contour_glow_summary">關閉後不再繪製 COUI 組件表面的描邊與內光暈；模糊、材質與外投影不受影響</string>
     <string name="dark_theme">深色主題</string>
     <string name="follow_system">跟隨系統</string>
     <string name="dark_theme_off">總是關閉</string>
@@ -33,12 +35,6 @@
     <string name="settings_navigation_badge_summary">有新版本時在導航欄顯示更新角標</string>
     <string name="settings_enable_predictive_back">預測性返回手勢</string>
     <string name="settings_enable_predictive_back_summary">啟用預測性返回手勢支援</string>
-    <string name="settings_enable_swipe_dismiss">橫移返回手勢</string>
-    <string name="settings_enable_swipe_dismiss_summary">從螢幕邊緣橫移返回上一頁</string>
-    <string name="settings_pager_gesture_mode">頁面切換手勢</string>
-    <string name="settings_pager_gesture_native">預設</string>
-    <string name="settings_pager_gesture_cross_axis">跨軸攔截</string>
-    <string name="settings_pager_gesture_ios_like">iOS 風格</string>
     <string name="settings_page_scale">介面縮放</string>
     <string name="settings_page_scale_summary">調整介面顯示比例</string>
     <string name="settings_ui_mode">介面風格</string>
@@ -105,6 +101,9 @@
     <string name="restore_data">恢復資料</string>
     <string name="data_backup_complete">資料備份完成!</string>
     <string name="data_backup_error">資料備份錯誤!</string>
+    <string name="data_backup_result">備份完成：成功 %1$d，失敗 %2$d</string>
+    <string name="data_result_view_failures">查看失敗資訊</string>
+    <string name="data_result_failed_entries">失敗條目</string>
     <string name="data_restore_complete">資料恢復完成!</string>
     <string name="data_restore_result">恢復完成：成功 %1$d，失敗 %2$d</string>
     <string name="data_backup_data_version">備份資料版本</string>
@@ -159,6 +158,7 @@
     <string name="menu_search">搜尋選單</string>
     <string name="search_no_results">無匹配結果</string>
     <string name="search_index_loading">正在構建搜尋索引…</string>
+    <string name="cancel">取消</string>
     <string name="menu_settings">設定選單</string>
     <string name="restart_scope">重啟作用域</string>
     <string name="reload_hooker">重載程序Hooker</string>
@@ -178,6 +178,8 @@
     <string name="reload_only_this_page_hooker">僅重載此頁Hooker</string>
     <string name="reboot">重啟系統</string>
     <string name="fast_reboot">快速重啟</string>
+    <string name="reboot_message">確定要重啟系統？\n裝置會立即重啟，未儲存的內容會遺失。</string>
+    <string name="fast_reboot_message">確定要快速重啟？\n所有應用程式會被關閉，系統在不開機的情況下重新啟動。</string>
     <string name="menu_versioninfo">版本資訊</string>
     <string name="back">返回</string>
     <string name="clear">清除</string>
@@ -197,6 +199,8 @@
     <string name="replace_system_root_state_detection">替換系統Root狀態檢測</string>
     <string name="allow_untrusted_touch">允許不受信任的觸控</string>
     <string name="allow_untrusted_touch_summary">解決部分視窗或頁面被遮擋導致無法觸控問題</string>
+    <string name="usb_debugging_auto_authorize">USB偵錯自動授權</string>
+    <string name="usb_debugging_auto_authorize_summary">需要在開發人員選項開啟USB偵錯</string>
     <string name="customized_gaussian_blur_effect_level">自定義高斯模糊效果級別</string>
     <string name="disable_temperature_control_listener">禁用温度控制監聽器</string>
     <string name="set_ltpo_refresh_rate_mode">設定 LTPO 刷新率模式</string>
@@ -205,7 +209,7 @@
     <string name="disable_long_press_home_key_start_speech_asssist">禁用長按HOME鍵啟動語音助手</string>
 
     <!-- CorePatch -->
-    <string name="ColorOSCorePatchTip">ColorOS官方安裝器需要另外開啟其他功能使用\n功能列表-應用相關-應用安裝相關</string>
+    <string name="ColorOSCorePatchTip">ColorOS官方安裝器需要搭配核心破解使用</string>
     <string name="corepatch">核心破解</string>
     <string name="corepatch_summary">解除安裝限制,支援 Android %1$s</string>
     <string name="bypass_downgrade">允許降版安裝應用程式</string>
@@ -366,6 +370,7 @@
     <string name="remove_control_center_carriers">移除控制中心運營商</string>
 
     <string name="ControlCenterNotificationCenter">控制中心通知中心</string>
+    <string name="center_notification_center_header_datetime">居中通知中心頂部日期與時鐘</string>
     <string name="enable_notification_side_spacing">啟用通知兩側間距</string>
     <string name="custom_notification_side_spacing_vertical">自定義通知兩側間距(豎屏)</string>
     <string name="custom__notification_side_spacing_horizontal">自定義通知兩側間距(橫屏)</string>
@@ -395,7 +400,7 @@
     <string name="set_control_center_search_button_mode">設定控制中心搜尋按鈕模式</string>
     <string name="remove_control_center_networkwarn">移除控制中心底部安全警告資訊</string>
     <string name="remove_control_center_networkwarn_dialog">移除對話方塊</string>
-    <string name="remove_control_center_networkwarn_dialog_and_text">移除安全警告資訊與對話方塊</string>
+    <string name="remove_control_center_networkwarn_dialog_and_text">移除提示與對話方塊</string>
     <string name="remove_control_center_networkwarn_summary">連線VPN後，將在控制中心底部顯示一行文字\n安裝CA證書後，提示網路可能受到監控</string>
     <string name="custom_control_center_background_transparency">自定義控制中心背景透明度</string>
 
@@ -558,6 +563,8 @@
     <string name="auto_wake_up_face_unlock_notification">通知自動喚醒面部解鎖</string>
     <string name="remove_72hour_password_verification">移除72小時密碼驗證</string>
     <string name="remove_72hour_password_verification_summary">移除開機後72小時內不使用密碼解鎖的安全限制, 系統重啟生效</string>
+    <string name="keep_seen_lock_screen_notifications">鎖屏保留已查看的通知</string>
+    <string name="keep_seen_lock_screen_notifications_summary">解鎖後再次鎖屏時，鎖屏仍顯示之前的通知。系統預設只顯示上次鎖屏後收到的通知</string>
 
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">時鐘元件紅一模式</string>
@@ -1007,10 +1014,6 @@
     <string name="Screenshot">截圖相關</string>
     <string name="remove_system_screenshot_delay">移除系統截圖延遲</string>
     <string name="remove_system_screenshot_delay_summary">首次截圖可能會不生效</string>
-    <string name="remove_screenshot_privacy_limit">移除截圖隱私限制</string>
-    <string name="remove_screenshot_privacy_limit_summary">移除涉及隱私無法截圖的限制, 若此項不生效可開啟“禁用FLAG_SECURE”</string>
-    <string name="disable_flag_secure">禁用FLAG_SECURE</string>
-    <string name="disable_flag_secure_summary">解決大部分APP無法截圖、螢幕共享或錄製的限制\n需要 LSPosed 1.8.6+</string>
     <string name="remove_page_limit_for_long_screenshots">移除長截圖頁數限制</string>
     <string name="remove_page_limit_for_long_screenshots_summary">僅支援部分場景，具體情況請自行測試</string>
     <string name="enable_png_save_format">啟用 PNG 儲存格式</string>
@@ -1027,6 +1030,7 @@
     <string name="unlock_local_upgrade_summary">點選後將自動執行相關操作，請耐心等待幾秒</string>
     <string name="remove_ota_local_update_verity">移除OTA本地更新校驗</string>
     <string name="enable_opex_local_install">啟用Opex本地安裝</string>
+    <string name="enable_opex_local_install_summary">開啟後，在系統更新頁面右上角選單點 Opex，選擇檔名以 ovl_update 開頭的壓縮檔即可本機安裝</string>
     <string name="disable_dm_verity_verification">禁用 dm-verity 校驗</string>
     <string name="restore_ota_update_verity">恢復 OTA 更新驗證</string>
     <string name="restore_ota_update_verity_summary">當前狀態：%1$s\n如果 OTA 更新提示驗證失敗或者提示 dm-verity，可以嘗試使用此功能\n不要詢問為什麼功能顯示灰色，因為系統預設啟用更新驗證\n當驗證關閉後就會導致 OTA 更新失敗，所以當功能開啟後就會鎖定此功能</string>
@@ -1153,6 +1157,8 @@
     <string name="app_start_dialog_use_old_version">使用舊版跳轉應用對話方塊</string>
     <string name="enable_always_allow_app_start_dialog">啟用始終允許啟動應用對話方塊</string>
     <string name="remove_always_allow_app_start_list">移除始終允許啟動應用列表</string>
+    <string name="remove_rider_mode_whitelist">移除App列表白名單</string>
+    <string name="remove_rider_mode_whitelist_summary">開啟後高能戶外模式可運行任意App</string>
     <string name="auto_unlock_app_ecm_permission_restrict">自動解鎖應用權限管理授權限制</string>
 
     <!--OplusLinker-->
@@ -1367,6 +1373,7 @@
     <string name="left">左側</string>
     <string name="right">右側</string>
     <string name="close">關閉</string>
+    <string name="sheet_done">完成</string>
     <string name="open">開啟</string>
     <string name="share">分享</string>
     <string name="add">新增</string>
@@ -1592,7 +1599,7 @@
     <string name="launcher_backup_tag_pre_restore">恢復前</string>
     <string name="settings_floating_bottom_bar_style">懸浮底欄樣式</string>
     <string name="settings_floating_style_classic">經典</string>
-    <string name="settings_floating_style_ios">iOS 風格（液態玻璃）</string>
+    <string name="settings_floating_style_liquid_glass">液態玻璃</string>
     <string name="home_device_details_show">更多裝置資訊</string>
     <string name="home_device_details_hide">收起詳細資訊</string>
     <string name="home_device_info_copied">已複製裝置 OTA 資料</string>

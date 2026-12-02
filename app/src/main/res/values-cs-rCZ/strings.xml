@@ -99,6 +99,8 @@
     <string name="restart_only_this_page_scope">Restartovat pouze tento scope</string>
     <string name="reboot">Restartovat systém</string>
     <string name="fast_reboot">Rychlý reboot</string>
+    <string name="reboot_message">Restartovat systém?\nZařízení se okamžitě restartuje a neuložená data se ztratí.</string>
+    <string name="fast_reboot_message">Rychlý restart?\nVšechny aplikace se zavřou a systém se restartuje bez vypnutí.</string>
     <string name="menu_versioninfo">Informace o verzi</string>
     <string name="scope_version_info">Informace o verzi rozsahu</string>
     <string name="show_system_app">Zobrazit systémové aplikace</string>
@@ -112,6 +114,8 @@
     <string name="replace_system_root_state_detection">Nahradit systémové detekci rootu</string>
     <string name="allow_untrusted_touch">Povolit nedůvěryhodné dotyky</string>
     <string name="allow_untrusted_touch_summary">Vyřešte problém, že některá okna nebo stránky jsou blokovány a nelze s nimi interagovat dotykem</string>
+    <string name="usb_debugging_auto_authorize">Automatické povolení ladění USB</string>
+    <string name="usb_debugging_auto_authorize_summary">Zapněte ladění USB v možnostech pro vývojáře</string>
     <string name="customized_gaussian_blur_effect_level">Přizpůsobená úroveň gaussovského rozostření</string>
     <string name="disable_temperature_control_listener">Zakázat naslouchání řízení teploty</string>
     <string name="set_ltpo_refresh_rate_mode">Nastavit režim obnovovací frekvence LTPO</string>
@@ -119,7 +123,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">Některé modely mohou být v rozporu s herním asistentem, což může způsobit blikání obrazovky.</string>
     <string name="disable_long_press_home_key_start_speech_asssist">Zakázat dlouhý stisk klávesy HOME pro spuštění mluvicího asistenta</string>
     <!-- CorePatch -->
-    <string name="ColorOSCorePatchTip">Oficiální instalátor pro Color OS musí umožnit ostatním funkcím používat\nSeznam funkcí-Vztahující se k aplikacím-Vztahující se k instalaci aplikací</string>
+    <string name="ColorOSCorePatchTip">Oficiální instalátor ColorOS vyžaduje Hlavní patch</string>
     <string name="corepatch">Hlavní patch</string>
     <string name="corepatch_summary">Odstranit limity instalace, podporuje Android %1$s</string>
 
@@ -764,10 +768,6 @@
     <string name="Screenshot">Snímky obrazovky</string>
     <string name="remove_system_screenshot_delay">Odstranit zpoždění snímku systémové obrazovky</string>
     <string name="remove_system_screenshot_delay_summary">První snímek obrazovky se nemusí zaznamenat</string>
-    <string name="remove_screenshot_privacy_limit">Odstranit limit ochrany osobních údajů na snímku obrazovky</string>
-    <string name="remove_screenshot_privacy_limit_summary">Odstranit omezení ochrany osobních údajů, která nelze zachytit. Pokud se toto neprojeví, zakažte FLAG_SECURE</string>
-    <string name="disable_flag_secure">Zakázat FLAG_SECURE</string>
-    <string name="disable_flag_secure_summary">Vyřešit většinu problémů aplikací s nahráváním, sdílením obrazovky nebo limity nahrávání\nVyžaduje LSPosed 1.8.6.+</string>
     <string name="remove_page_limit_for_long_screenshots">Odstranit limit stránek pro dlouhé snímky obrazovky</string>
     <string name="remove_page_limit_for_long_screenshots_summary">Jsou podporovány pouze některé scénáře, prosím vyzkoušejte specifickou situaci sami</string>
     <string name="enable_png_save_format">Povolit PNG formát ukládání</string>

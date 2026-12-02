@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ScanNfcTagAutoClick : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -19,7 +17,6 @@ object ScanNfcTagAutoClick : YukiBaseHooker() {
         else loadHooker(NfcTagAutoClickV16)
     }
 
-    @Obfuscate
     object NfcTagAutoClick : YukiBaseHooker() {
         override fun onHook() {
             var isEnable = preferences(ModulePrefs).getBoolean("scan_nfc_tag_auto_click", false)
@@ -27,12 +24,17 @@ object ScanNfcTagAutoClick : YukiBaseHooker() {
 
             //Source OplusNotificationManager
             "com.oplus.nfc.dispatch.OplusNotificationManager".toClass().resolve().apply {
-                firstMethod { name = "showNotificationIfNeeded"; parameterCount = 4 }.hook {
+                //参数表会随版本增删（17 起在头部多了一个候选列表，Intent 不再是固定的第 4 个），
+                //所以只按名字 + 参数里出现 Intent 定位，取参也按类型取
+                firstMethod {
+                    name = "showNotificationIfNeeded"
+                    parameters { it.contains(Intent::class.java) }
+                }.hook {
                     after {
                         if (!isEnable || result != true) return@after
                         val context = firstField { name = "mContext" }.of(instance).get<Context>()
                             ?: return@after
-                        val intent = arg(3).get<Intent>() ?: return@after
+                        val intent = args.firstOrNull { it is Intent } as? Intent ?: return@after
                         sendProcessTagBroadcast(context, intent)
                     }
                 }
@@ -40,7 +42,6 @@ object ScanNfcTagAutoClick : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object NfcTagAutoClickV16 : YukiBaseHooker() {
         override fun onHook() {
             var isEnable = preferences(ModulePrefs).getBoolean("scan_nfc_tag_auto_click", false)

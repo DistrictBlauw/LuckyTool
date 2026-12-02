@@ -5,15 +5,12 @@ import android.os.Process
 import android.os.RemoteException
 import androidx.collection.ArrayMap
 import androidx.collection.arrayMapOf
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,22 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.highcapable.betterandroid.ui.extension.view.toast
 import com.highcapable.yukihookapi.YukiHook
 import com.highcapable.yukihookapi.hook.xposed.reload.entity.ModuleReloadStatus
-import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogActionStyle
-import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.shape.CouiShape
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.IPackageServiceController
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.ActivityManagerService
@@ -45,8 +32,9 @@ import com.luckyzyx.luckytool.service.PackagesService
 import com.luckyzyx.luckytool.service.PowerService
 import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiCircularProgressIndicator
+import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
+import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
+import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.topjohnwu.superuser.Shell
@@ -56,9 +44,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
+/**
+ * 可 force-stop 重启的作用域：system/android 属框架作用域，重启/优化动作不覆盖它们，只留给重载 Hooker。
+ */
+internal fun scopesToRestart(scopes: Array<String>): Array<String> =
+    scopes.filterNot { it == "system" || it == "android" }.toTypedArray()
+
+/**
+ * 重载 Hooker 的作用域匹配名：框架作用域在不同框架里可能叫 system 或 android，
+ * 两个名字都保留，保证重载全部作用域（xposed_scope 里的 android）与页面作用域（system）都能匹配到框架进程。
+ */
+internal fun scopesForReload(scopes: Array<String>): Set<String> =
+    scopes.flatMap { scope ->
+        when (scope) {
+            "system", "android" -> listOf("system", "android")
+            else -> listOf(scope)
+        }
+    }.toSet()
+
 object RestartMenuUtils {
 
     private val TAG = "RestartMenuUtils"
@@ -80,9 +84,13 @@ object RestartMenuUtils {
         var showConfirmScope by remember { mutableStateOf(false) }
         var showConfirmHooker by remember { mutableStateOf(false) }
         var showOptimize by remember { mutableStateOf(false) }
+        var showConfirmReboot by remember { mutableStateOf(false) }
+        var showConfirmFastReboot by remember { mutableStateOf(false) }
         when {
             showConfirmScope -> ConfirmRestartAllScopeDialog(context, onDismiss)
             showConfirmHooker -> ConfirmRestartAllHookerDialog(context, onDismiss)
+            showConfirmReboot -> ConfirmRebootDialog(context, onDismiss)
+            showConfirmFastReboot -> ConfirmFastRebootDialog(onDismiss)
             showOptimize -> OptimizeDexDialog(
                 context,
                 buildScopeMaps(context, context.resources.getStringArray(R.array.xposed_scope)),
@@ -90,7 +98,7 @@ object RestartMenuUtils {
                 onDismiss
             )
 
-            // 点行执行动作、关闭由动作自己决定：前三项只把本层换成另一层对话框，后两项执行完再关
+            // 点行只把本层换成下一层对话框：重启、快速重启不可撤销，执行前都要再确认一次
             else -> ActionListDialog(
                 title = stringResource(R.string.menu_reboot),
                 items = items,
@@ -100,17 +108,8 @@ object RestartMenuUtils {
                         "restart_scope" -> showConfirmScope = true
                         "re_optimize_dex" -> showOptimize = true
                         "reload_hooker" -> showConfirmHooker = true
-                        "reboot" -> {
-                            PowerService.get(context) { controller ->
-                                controller?.reboot(false, null, false)
-                            }
-                            onDismiss()
-                        }
-
-                        else -> {
-                            ShellUtils.fastCmd(CommandUtils.killzygote)
-                            onDismiss()
-                        }
+                        "reboot" -> showConfirmReboot = true
+                        else -> showConfirmFastReboot = true
                     }
                 },
             )
@@ -119,15 +118,20 @@ object RestartMenuUtils {
 
     /**
      * 重启部分作用域 Compose 对话框
+     *
+     * 「重启作用域」只作用于可 force-stop 的应用作用域，system/android 属框架作用域不能重启；
+     * system 与 App 混合的页面仍显示完整菜单，但重启/优化只覆盖可重启的那部分作用域，
+     * 重载 Hooker 仍覆盖页面声明的全部作用域（含 system）。
      * @param scopes Array<String>
      */
     @Composable
     fun RestartScopeDialog(
-        context: Context, scopes: Array<String>, isSystem: Boolean = false, onDismiss: () -> Unit
+        context: Context, scopes: Array<String>, onDismiss: () -> Unit
     ) {
         if (scopes.isEmpty()) return
-        val isSystemPage = isSystem && scopes.first() == "system"
-        val items = if (isSystemPage) {
+        val restartableScopes = scopesToRestart(scopes)
+        val systemOnly = restartableScopes.isEmpty()
+        val items = if (systemOnly) {
             listOf(
                 ChoiceItem(key = "reload_hooker", title = stringResource(R.string.reload_hooker)),
                 ChoiceItem(
@@ -172,7 +176,7 @@ object RestartMenuUtils {
                 items = items,
                 onDismiss = onDismiss,
                 onSelect = { item ->
-                    if (isSystemPage) {
+                    if (systemOnly) {
                         when (item.key) {
                             "reload_hooker" -> showConfirmHooker = true
                             else -> {
@@ -194,12 +198,12 @@ object RestartMenuUtils {
 
                             "reload_hooker" -> showConfirmHooker = true
                             "restart_page_scope" -> {
-                                restartScope(context, scopes)
+                                restartScope(context, restartableScopes)
                                 onDismiss()
                             }
 
                             "optimize_page_scope" -> {
-                                optimizeScopes = buildScopeMaps(context, scopes)
+                                optimizeScopes = buildScopeMaps(context, restartableScopes)
                                 optimizeConfirmFirst = false
                                 showOptimize = true
                             }
@@ -229,50 +233,49 @@ object RestartMenuUtils {
             }
             onDismiss()
         }
-        when (LocalUiMode.current) {
-            UiMode.Material -> MaterialConfirmRestartScopeDialog(message, onConfirm, onDismiss)
-            UiMode.Coui -> CouiConfirmRestartScopeDialog(message, onConfirm, onDismiss)
-        }
-    }
-
-    /** Material 线：只有一句提示，正文用 material3 弹窗的原生文本槽 */
-    @Composable
-    private fun MaterialConfirmRestartScopeDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = onConfirm) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-            })
-    }
-
-    /** Coui 线：确认是主操作，取消放取消位 */
-    @Composable
-    private fun CouiConfirmRestartScopeDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        CouiAlertDialog(
-            onDismissRequest = onDismiss,
+        ConfirmDialog(
+            title = stringResource(R.string.restart_scope),
             message = message,
-            confirmAction = CouiDialogAction(
-                text = stringResource(android.R.string.ok),
-                onClick = onConfirm,
-                style = CouiDialogActionStyle.Primary,
-                colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
-            ),
-            dismissAction = CouiDialogAction(
-                text = stringResource(android.R.string.cancel),
-                onClick = onDismiss,
-            ),
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+        )
+    }
+
+    /**
+     * 重启系统二次确认对话框
+     *
+     * 重启不可撤销，确认后才交给 PowerService，随后关掉整层菜单。
+     */
+    @Composable
+    private fun ConfirmRebootDialog(context: Context, onDismiss: () -> Unit) {
+        ConfirmDialog(
+            title = stringResource(R.string.reboot),
+            message = stringResource(R.string.reboot_message),
+            onConfirm = {
+                PowerService.get(context) { controller ->
+                    controller?.reboot(false, null, false)
+                }
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+        )
+    }
+
+    /**
+     * 快速重启二次确认对话框
+     *
+     * 快速重启只重起框架进程，所有应用都会掉线，同样需要先确认。
+     */
+    @Composable
+    private fun ConfirmFastRebootDialog(onDismiss: () -> Unit) {
+        ConfirmDialog(
+            title = stringResource(R.string.fast_reboot),
+            message = stringResource(R.string.fast_reboot_message),
+            onConfirm = {
+                ShellUtils.fastCmd(CommandUtils.killzygote)
+                onDismiss()
+            },
+            onDismiss = onDismiss,
         )
     }
 
@@ -283,56 +286,17 @@ object RestartMenuUtils {
     private fun ConfirmRestartAllHookerDialog(context: Context, onDismiss: () -> Unit) {
         val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
         val message = stringResource(R.string.reload_hooker_message)
-        val onConfirm = {
-            restartHooker(context, xposedScope)
-            onDismiss()
-        }
-        when (LocalUiMode.current) {
-            UiMode.Material -> MaterialConfirmRestartHookerDialog(message, onConfirm, onDismiss)
-            UiMode.Coui -> CouiConfirmRestartHookerDialog(message, onConfirm, onDismiss)
-        }
-    }
-
-    /** Material 线：只有一句提示，正文用 material3 弹窗的原生文本槽 */
-    @Composable
-    private fun MaterialConfirmRestartHookerDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = onConfirm) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-            })
-    }
-
-    /** Coui 线：确认是主操作，取消放取消位 */
-    @Composable
-    private fun CouiConfirmRestartHookerDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        CouiAlertDialog(
-            onDismissRequest = onDismiss,
+        ConfirmDialog(
+            title = stringResource(R.string.reload_hooker),
             message = message,
-            confirmAction = CouiDialogAction(
-                text = stringResource(android.R.string.ok),
-                onClick = onConfirm,
-                style = CouiDialogActionStyle.Primary,
-                colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
-            ),
-            dismissAction = CouiDialogAction(
-                text = stringResource(android.R.string.cancel),
-                onClick = onDismiss,
-            ),
+            onConfirm = {
+                restartHooker(context, xposedScope)
+                onDismiss()
+            },
+            onDismiss = onDismiss,
         )
     }
+
 
     /**
      * 重启部分作用域
@@ -340,11 +304,14 @@ object RestartMenuUtils {
      * @param scopes Array<String>
      */
     private fun restartScope(context: Context, scopes: Array<String>) {
-        val killSystemUI = scopes.contains("com.android.systemui")
-        AppUtils(context).getAllAppVerInfo(scopes)
+        // 统一过滤框架作用域：主菜单「重启作用域」传的是完整 xposed_scope（含 android），不能把框架进程 force-stop 掉
+        val restartableScopes = scopesToRestart(scopes)
+        if (restartableScopes.isEmpty()) return
+        val killSystemUI = restartableScopes.contains("com.android.systemui")
+        AppUtils(context).getAllAppVerInfo(restartableScopes)
         ActivityManagerService.get(context) { controller ->
-            scopes.forEachIndexed { _, packName ->
-                if (packName == "com.android.systemui") return@forEachIndexed
+            restartableScopes.forEach { packName ->
+                if (packName == "com.android.systemui") return@forEach
                 val uid = Process.myUid() / 100000
                 controller?.forceStopPackage(packName, uid)
                 LogUtils.d("restartScope", "forceStopPackage", packName, true)
@@ -365,8 +332,9 @@ object RestartMenuUtils {
             LogUtils.e("restartHooker", "query reload targets failed", "$it", true)
         }.getOrDefault(emptyList())
         runCatching {
+            val scopeNames = scopesForReload(scopes)
             targets.filter {
-                scopes.contains(it.processName.substringBefore(":"))
+                scopeNames.contains(it.processName.substringBefore(":"))
             }.forEach { target ->
                 // skippedIfUpToDate = false：不做「代码已是最新」的跳过，无论目标进程的 jar 是否变化都重新加载
                 reload.request(target, skippedIfUpToDate = false) { result ->
@@ -443,20 +411,12 @@ object RestartMenuUtils {
         }
         when (stage) {
             OptimizeStage.Confirm -> {
-                val message = stringResource(R.string.re_optimize_dex_message)
-                when (LocalUiMode.current) {
-                    UiMode.Material -> MaterialOptimizeConfirmDialog(
-                        message = message,
-                        onConfirm = { launch(current) },
-                        onDismiss = onDismiss,
-                    )
-
-                    UiMode.Coui -> CouiOptimizeConfirmDialog(
-                        message = message,
-                        onConfirm = { launch(current) },
-                        onDismiss = onDismiss,
-                    )
-                }
+                ConfirmDialog(
+                    title = stringResource(R.string.re_optimize_dex),
+                    message = stringResource(R.string.re_optimize_dex_message),
+                    onConfirm = { launch(current) },
+                    onDismiss = onDismiss,
+                )
             }
 
             OptimizeStage.Running -> {
@@ -471,11 +431,12 @@ object RestartMenuUtils {
                         }
                     }
                 }
-                val title = stringResource(R.string.re_optimize_dex_optimizing)
-                when (LocalUiMode.current) {
-                    UiMode.Material -> MaterialOptimizeRunningDialog(title, progressText)
-                    UiMode.Coui -> CouiOptimizeRunningDialog(title, progressText)
-                }
+                // 没有可点动作，返回键与外点都不关闭：优化还在跑，弹层不该消失；
+                // 进度文案把计数与应用名分成两行，长应用名不会挤掉「还剩多少」的计数
+                currentDialogStyle().Busy(
+                    title = stringResource(R.string.re_optimize_dex_optimizing),
+                    message = progressText,
+                )
             }
 
             OptimizeStage.Failed -> {
@@ -484,173 +445,20 @@ object RestartMenuUtils {
                     R.string.re_optimize_dex_faile_message,
                     failedApps.values.joinToString("\n")
                 )
-                when (LocalUiMode.current) {
-                    UiMode.Material -> MaterialOptimizeFailedDialog(
-                        title = title,
-                        message = message,
-                        onRetry = { launch(failedApps) },
-                        onDismiss = onDismiss,
-                    )
-
-                    UiMode.Coui -> CouiOptimizeFailedDialog(
-                        title = title,
-                        message = message,
-                        onRetry = { launch(failedApps) },
-                        onDismiss = onDismiss,
-                    )
-                }
-            }
-        }
-    }
-
-    /** Material 线：执行前的确认弹窗 */
-    @Composable
-    private fun MaterialOptimizeConfirmDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = onConfirm) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-            })
-    }
-
-    /** Coui 线：执行前的确认弹窗，开始是主操作，取消放取消位 */
-    @Composable
-    private fun CouiOptimizeConfirmDialog(
-        message: String,
-        onConfirm: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        CouiAlertDialog(
-            onDismissRequest = onDismiss,
-            message = message,
-            confirmAction = CouiDialogAction(
-                text = stringResource(android.R.string.ok),
-                onClick = onConfirm,
-                style = CouiDialogActionStyle.Primary,
-                colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
-            ),
-            dismissAction = CouiDialogAction(
-                text = stringResource(android.R.string.cancel),
-                onClick = onDismiss,
-            ),
-        )
-    }
-
-    /** Material 线：执行中的进度弹窗，只有居中的进度圈和一行进度文字 */
-    @Composable
-    private fun MaterialOptimizeRunningDialog(title: String, progressText: String) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(title) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator()
-                    Text(
-                        text = progressText,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                    )
-                }
-            },
-            confirmButton = {})
-    }
-
-    /**
-     * Coui 线：执行中的进度弹窗。
-     *
-     * COUI 弹窗要求确认按钮必填，而执行期间没有任何可点动作，所以用裸 Dialog 承载一张 COUI 配色卡片：
-     * 标题、进度圈、进度文字纵向排列，进度文字随包序号实时刷新；执行期间点外部也不关闭。
-     */
-    @Composable
-    private fun CouiOptimizeRunningDialog(title: String, progressText: String) {
-        val colors = CouiTheme.colorScheme
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .fillMaxWidth()
-                    .clip(CouiShape(24.dp, 2f))
-                    .background(colors.container)
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                CouiText(
-                    text = title,
-                    kind = CouiTextKind.ItemTitle,
-                    color = colors.onSurface,
-                )
-                CouiCircularProgressIndicator(color = colors.accent)
-                CouiText(
-                    text = progressText,
-                    kind = CouiTextKind.Search,
-                    textAlign = TextAlign.Start,
-                    color = colors.onSurfaceVariant,
+                // 失败清单可能几十行，正文槽自带高度上限与滚动；重试是主操作，取消放次级位
+                currentDialogStyle().Alert(
+                    onDismissRequest = onDismiss,
+                    confirmLabel = stringResource(android.R.string.ok),
+                    onConfirm = { launch(failedApps) },
+                    title = title,
+                    message = message,
+                    secondaryLabel = stringResource(android.R.string.cancel),
+                    onSecondary = onDismiss,
                 )
             }
         }
     }
 
-    /** Material 线：有失败应用时列出包名，确认后重新执行 */
-    @Composable
-    private fun MaterialOptimizeFailedDialog(
-        title: String,
-        message: String,
-        onRetry: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(title) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = onRetry) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-            })
-    }
-
-    /** Coui 线：失败提示，重新执行是主操作，取消放取消位 */
-    @Composable
-    private fun CouiOptimizeFailedDialog(
-        title: String,
-        message: String,
-        onRetry: () -> Unit,
-        onDismiss: () -> Unit,
-    ) {
-        CouiAlertDialog(
-            onDismissRequest = onDismiss,
-            title = title,
-            message = message,
-            confirmAction = CouiDialogAction(
-                text = stringResource(android.R.string.ok),
-                onClick = onRetry,
-                style = CouiDialogActionStyle.Primary,
-                colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
-            ),
-            dismissAction = CouiDialogAction(
-                text = stringResource(android.R.string.cancel),
-                onClick = onDismiss,
-            ),
-        )
-    }
 
     private enum class OptimizeStage { Confirm, Running, Failed }
 
@@ -685,7 +493,8 @@ object RestartMenuUtils {
             scopes.keys.forEachIndexed { index, pack ->
                 val name = scopes[pack] ?: pack
                 withContext(Dispatchers.Main) {
-                    onProgress("$name (${index + 1}/${scopes.size})")
+                    // 计数与应用名分两行显示：计数行始终完整可见，应用名行超长时省略
+                    onProgress("${index + 1}/${scopes.size}\n$name")
                 }
                 val success = try {
                     controller?.clearApplicationProfileData(pack)

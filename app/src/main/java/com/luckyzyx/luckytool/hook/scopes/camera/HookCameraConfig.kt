@@ -8,9 +8,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.core.YukiHookCreator
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookCameraConfig : YukiBaseHooker() {
     override fun onHook() {
         val list = ArrayMap<String, Any>().apply {
@@ -157,24 +155,7 @@ object HookCameraConfig : YukiBaseHooker() {
         loadHooker(HookCameraVendorTag(list))
     }
 
-    @Obfuscate
     private class HookCameraVendorTag(val tags: Map<String, Any>) : YukiBaseHooker() {
-        override fun onHook() {
-            //Source CameraAdapterUtils
-            "com.oplus.ocs.camera.appinterface.adapter.CameraAdapterUtils".toClassOrNull()
-                ?.resolve()?.apply {
-                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
-                        hookVendorTag(tags)
-                    }
-                }
-            //Source ApsUtils
-            "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils".toClassOrNull()?.resolve()
-                ?.apply {
-                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
-                        hookVendorTag(tags)
-                    }
-                }
-        }
 
         companion object {
             private fun YukiHookCreator.ClassicMemberHooker.hookVendorTag(tags: Map<String, Any>) {
@@ -216,6 +197,23 @@ object HookCameraConfig : YukiBaseHooker() {
                     }
                 }
             }
+        }
+
+        override fun onHook() {
+            //Source CameraAdapterUtils
+            "com.oplus.ocs.camera.appinterface.adapter.CameraAdapterUtils".toClassOrNull()
+                ?.resolve()?.apply {
+                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
+                        hookVendorTag(tags)
+                    }
+                }
+            //Source ApsUtils
+            "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils".toClassOrNull()?.resolve()
+                ?.apply {
+                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
+                        hookVendorTag(tags)
+                    }
+                }
         }
     }
 }

@@ -11,13 +11,17 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
-@Obfuscate
 class CustomRotateScreenButtonSize(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    internal companion object {
+        fun scaledDiameter(originalDiameter: Int, percent: Int): Int =
+            (originalDiameter * percent.coerceIn(50, 100) / 100f).roundToInt().coerceAtLeast(1)
+    }
+
     private val originalDiameters = WeakHashMap<View, Int>()
     private var hasLoggedScaledSize = false
 
@@ -29,7 +33,13 @@ class CustomRotateScreenButtonSize(val dexKitBridge: DexKitBridge) : YukiBaseHoo
 
         //Source FloatingRotationButton C13+
         //通过窗口标题和公开 API 定位, 不依赖混淆后的类名、方法名和字段名。
-        val layoutData = dexKitBridge.findMethod {
+        val layoutData = dexKitBridge.findClass {
+            matcher {
+                usingStrings("FloatingRotationButton")
+            }
+        }.apply {
+            checkDataList("CustomRotateScreenButtonSize layoutMethod class")
+        }.findMethod {
             matcher {
                 paramCount(0)
                 returnType(classOf<WindowManager.LayoutParams>())
@@ -126,16 +136,11 @@ class CustomRotateScreenButtonSize(val dexKitBridge: DexKitBridge) : YukiBaseHoo
                     hasLoggedScaledSize = true
                     YLog.debug(
                         "CustomRotateScreenButtonSize scaled: $originalDiameter -> " +
-                            "$scaledDiameter ($percent%)", tag = "LuckyTool"
+                            "$scaledDiameter ($percent%)"
                     )
                 }
             }
         }
-        YLog.debug("CustomRotateScreenButtonSize hook success: $percent%", tag = "LuckyTool")
-    }
-
-    internal companion object {
-        fun scaledDiameter(originalDiameter: Int, percent: Int): Int =
-            (originalDiameter * percent.coerceIn(50, 100) / 100f).roundToInt().coerceAtLeast(1)
+        YLog.debug("CustomRotateScreenButtonSize hook success: $percent%")
     }
 }

@@ -4,16 +4,21 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 
-@Obfuscate
 class RemoveStartupAnimation(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    private companion object {
+        const val INVOKE_SUSPEND = "invokeSuspend"
+        const val SUSPEND_LAMBDA = "kotlin.coroutines.jvm.internal.SuspendLambda"
+    }
+
     override fun onHook() {
         //下面这段处理的是游戏优化浮窗的滑入动画，和启动动画弹窗不是同一条链路，行为保持原样
         //Source GameFloatView.startAnimation(boolean)
@@ -23,16 +28,14 @@ class RemoveStartupAnimation(val dexKitBridge: DexKitBridge) : YukiBaseHooker() 
         val setDuration = ObjectAnimator::class.resolve().firstMethodOrNull { name = "setDuration" }
             ?: ValueAnimator::class.resolve().firstMethodOrNull { name = "setDuration" }
         if (setDuration == null) YLog.error("RemoveStartupAnimation -> setDuration is null")
-        else setDuration.hook {
-            before {
-                val animator = instanceOrNull<ObjectAnimator>() ?: return@before
-                if ((firstArg().get<Long>() ?: 0L) != 500L) return@before
-                if (animator.propertyName != "translationX") return@before
-                if (animator.target?.javaClass?.name != "business.secondarypanel.view.GameOptimizedNewView") {
-                    return@before
-                }
-                firstArg().set(0L)
+        else setDuration.intercept {
+            val animator = instanceOrNull<ObjectAnimator>() ?: return@intercept proceed()
+            if ((firstArg<Long>() ?: 0L) != 500L) return@intercept proceed()
+            if (animator.propertyName != "translationX") return@intercept proceed()
+            if (animator.target?.javaClass?.name != "business.secondarypanel.view.GameOptimizedNewView") {
+                return@intercept proceed()
             }
+            proceed(arrayOf(0L))
         }
 
         //启动动画弹窗是另一条链路：StartupAnimationFeature 在 initialize 的协程里创建弹窗，创建动作全在那段 lambda 里
@@ -54,10 +57,10 @@ class RemoveStartupAnimation(val dexKitBridge: DexKitBridge) : YukiBaseHooker() 
             YLog.error("RemoveStartupAnimation -> ${lambdaClass.name}#$INVOKE_SUSPEND is null")
             return
         }
-        invokeSuspend.hook {
+        invokeSuspend.intercept {
             //该 lambda 内部没有挂起点，正常返回就是协程完成，所以直接返回 kotlin.Unit 而不调原实现
             //返回值必须是 kotlin.Unit：调用方把这段 lambda 的结果当协程结果解包，返回 null 会在解包处抛异常
-            intercept(Unit)
+            Unit
         }
     }
 
@@ -84,10 +87,5 @@ class RemoveStartupAnimation(val dexKitBridge: DexKitBridge) : YukiBaseHooker() 
             }
         }
         return null
-    }
-
-    private companion object {
-        const val INVOKE_SUSPEND = "invokeSuspend"
-        const val SUSPEND_LAMBDA = "kotlin.coroutines.jvm.internal.SuspendLambda"
     }
 }

@@ -3,8 +3,8 @@ package com.luckyzyx.luckytool.ui.compose.scopes.statusbar
 import android.content.Context
 import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
-import com.luckyzyx.luckytool.ui.compose.components.PrefScopeBuilder
-import com.luckyzyx.luckytool.ui.compose.scopes.ScopePageRegistry
+import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
+import com.luckyzyx.luckytool.ui.compose.PageRegistry
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PrefState
 import org.junit.Assert.assertEquals
@@ -236,7 +236,7 @@ class StatusBarIconOrderTest {
     /**
      * 排序列表独立成页：功能页只留入口行，排序页自己带开关与列表。
      * `com.android.systemui` 是排序页的唯一作用域，Robolectric 下未安装时入口行会被可达性判断拦掉，
-     * 因此先装一个包信息（与 `ScopePageReachabilityTest` 同一手法）。
+     * 因此先装一个包信息（与 `PageReachabilityTest` 同一手法）。
      */
     @Test
     fun `the icon page links to the dedicated order page`() {
@@ -244,17 +244,17 @@ class StatusBarIconOrderTest {
             PackageInfo().apply { packageName = "com.android.systemui" },
         )
 
-        val spec = ScopePageRegistry[StatusBarIconOrderPage.PAGE_KEY]
+        val spec = PageRegistry[StatusBarIconOrderPage.PAGE_KEY]
         assertNotNull("排序页应已注册", spec)
         assertEquals("statusbar_icon_order", StatusBarIconOrderPage.PAGE_KEY)
         assertTrue(
             "排序页必须有可见条目（开关无条件发射），否则入口行会被误隐藏",
-            ScopePageRegistry.hasVisibleContent(context, spec!!),
+            PageRegistry.hasVisibleContent(context, spec!!),
         )
 
         val raw = context.getSharedPreferences(ModulePrefs, Context.MODE_PRIVATE)
         raw.edit().clear().commit()
-        val builder = PrefScopeBuilder(PrefState.ofProvider { raw })
+        val builder = PrefPageBuilder(PrefState.ofProvider { raw })
         builder.context = context
         builder.beginBuild()
         StatusBarIconPage.spec.content(builder)
@@ -298,5 +298,50 @@ class StatusBarIconOrderTest {
         // 边缘宽度/速度非法时不滚（窗口高度拿不到时调用点也会直接跳过）
         assertEquals(0f, autoScrollStep(10f, 2000f, 0f, 40f), 0.001f)
         assertEquals(0f, autoScrollStep(10f, 2000f, 300f, 0f), 0.001f)
+    }
+
+    @Test
+    fun `zone display counts accurately reports item counts and ignores empty marker`() {
+        val marker = STATUS_BAR_ICON_ORDER_LEFT_EMPTY_MARKER
+        val default49 = StatusBarIconSlots.defaultOrder
+
+        // 默认状态：左区时钟+通知（2项），右区49项
+        val defaultList = listOf("clock", STATUS_BAR_ICON_ORDER_NOTIFY_ITEM) + default49
+        assertEquals(2 to 49, zoneDisplayCounts(defaultList, 2))
+
+        // 左区清空：占位条目占住下标 0，展示计数应为左 0、右 49，不可重复扣减占位符
+        val leftEmptyList = listOf(marker) + default49
+        assertEquals(0 to 49, zoneDisplayCounts(leftEmptyList, 1))
+
+        // 时钟挪到右区且左区为空：右区共 50 项（49 + 时钟），展示计数为左 0、右 50
+        val clockInRightList = listOf(marker, "clock") + default49
+        assertEquals(0 to 50, zoneDisplayCounts(clockInRightList, 1))
+    }
+
+    @Test
+    fun `extrapolateRowTops linearly populates coordinates for all undisturbed rows`() {
+        val items = listOf("clock", "notifications", "wifi", "battery")
+        val step = 100f
+
+        // 目标行有实测坐标（如 "wifi" 在 300f），其余未位移的行应全部被推算补齐
+        val measured = mapOf("wifi" to 300f)
+        val (targetTop, extrapolated) = extrapolateRowTops(items, measured, "wifi", step)
+        assertEquals(300f, targetTop, 0.001f)
+        assertEquals(100f, extrapolated["clock"]!!, 0.001f)
+        assertEquals(200f, extrapolated["notifications"]!!, 0.001f)
+        assertEquals(300f, extrapolated["wifi"]!!, 0.001f)
+        assertEquals(400f, extrapolated["battery"]!!, 0.001f)
+
+        // 目标行未测量（如 "battery" 为 null），但列表中存在已有锚点（"clock" 在 100f）
+        val anchorOnly = mapOf("clock" to 100f)
+        val (targetEstimated, extrapolated2) = extrapolateRowTops(items, anchorOnly, "battery", step)
+        assertEquals(400f, targetEstimated, 0.001f)
+        assertEquals(400f, extrapolated2["battery"]!!, 0.001f)
+        assertEquals(200f, extrapolated2["notifications"]!!, 0.001f)
+
+        // 全部行均未测量：安全回退为 0f，不抛异常
+        val (targetFallback, emptyResult) = extrapolateRowTops(items, emptyMap(), "ghost", step)
+        assertEquals(0f, targetFallback, 0.001f)
+        assertTrue(emptyResult.isEmpty())
     }
 }

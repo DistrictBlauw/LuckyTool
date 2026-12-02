@@ -26,8 +26,6 @@ import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
 import com.luckyzyx.luckytool.ui.shell.LocalCategoryBadgeColors
 import com.luckyzyx.luckytool.ui.shell.LocalEnableNavigationBadge
-import com.luckyzyx.luckytool.ui.shell.LocalEnableSwipeDismiss
-import com.luckyzyx.luckytool.ui.shell.LocalPagerInterceptionMode
 import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
 
 /** 关闭动态取色、且未选自定义主题色时的种子色：M3 基线紫，与 light/darkColorScheme() 的默认种子色一致。 */
@@ -184,9 +182,9 @@ fun AppTheme(content: @Composable () -> Unit) {
         LocalEnableBlur provides shellSettings.enableBlur,
         LocalEnableFloatingBottomBar provides shellSettings.enableFloatingBottomBar,
         LocalFloatingBottomBarStyle provides shellSettings.floatingBottomBarStyle,
-        LocalEnableSwipeDismiss provides shellSettings.swipeDismiss,
-        LocalPagerInterceptionMode provides shellSettings.pagerInterceptionMode,
-        LocalCategoryBadgeColors provides shellSettings.categoryBadgeColors,
+        // 多彩分类徽标只属于 COUI 线：Material 线始终是主题色的单色徽标，偏好只在 COUI 线生效
+        LocalCategoryBadgeColors provides
+            (uiMode == UiMode.Coui && shellSettings.categoryBadgeColors),
     ) {
         AppTheme(appSettings = appSettings, uiMode = uiMode, content = content)
     }

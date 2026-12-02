@@ -11,6 +11,7 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.isSubclassOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.R
@@ -18,9 +19,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.closeScreen
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object LockScreenBottomButton : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -29,7 +28,6 @@ object LockScreenBottomButton : YukiBaseHooker() {
         else loadHooker(LockScreenBottomButtonV13)
     }
 
-    @Obfuscate
     object FlashlightQuickCloseScreen : YukiBaseHooker() {
         override fun onHook() {
             var autoCloseScreen = preferences(ModulePrefs).getBoolean(
@@ -42,19 +40,18 @@ object LockScreenBottomButton : YukiBaseHooker() {
             //Source OplusFlashlightQuickAffordanceConfig
             "com.oplus.systemui.keyguard.data.quickaffordance.OplusFlashlightQuickAffordanceConfig".toClass()
                 .resolve().apply {
-                    firstMethod { name = "onTriggered" }.hook {
-                        after {
-                            if (!autoCloseScreen) return@after
-                            val context = firstField { name = "context"; superclass() }.of(instance)
-                                .get<Context>() ?: return@after
-                            closeScreen(context)
-                        }
+                    firstMethod { name = "onTriggered" }.intercept {
+                        val original = proceed()
+                        if (!autoCloseScreen) return@intercept original
+                        val context = firstField { name = "context"; superclass() }.of(instance)
+                            .get<Context>() ?: return@intercept original
+                        closeScreen(context)
+                        original
                     }
                 }
         }
     }
 
-    @Obfuscate
     object LockScreenBottomButtonV14 : YukiBaseHooker() {
         val ViewModel =
             "com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceViewModel"
@@ -102,19 +99,18 @@ object LockScreenBottomButton : YukiBaseHooker() {
             //Source OplusFlashlightQuickAffordanceConfig
             "com.oplus.systemui.keyguard.data.quickaffordance.OplusFlashlightQuickAffordanceConfig".toClass()
                 .resolve().apply {
-                    firstMethod { name = "onTriggered" }.hook {
-                        after {
-                            if (rmLeft || !autoCloseScreen) return@after
-                            val context = firstField { name = "context"; superclass() }.of(instance)
-                                .get<Context>() ?: return@after
-                            closeScreen(context)
-                        }
+                    firstMethod { name = "onTriggered" }.intercept {
+                        val original = proceed()
+                        if (rmLeft || !autoCloseScreen) return@intercept original
+                        val context = firstField { name = "context"; superclass() }.of(instance)
+                            .get<Context>() ?: return@intercept original
+                        closeScreen(context)
+                        original
                     }
                 }
         }
     }
 
-    @Obfuscate
     object LockScreenBottomButtonV13 : YukiBaseHooker() {
         override fun onHook() {
             //affordance_magazine

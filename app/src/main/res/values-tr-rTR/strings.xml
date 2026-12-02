@@ -110,6 +110,8 @@
     <string name="restart_only_this_page_scope">Yalnızca bu sayfanın kapsamını yeniden başlat</string>
     <string name="reboot">Sistemi Yeniden Başlat</string>
     <string name="fast_reboot">Hızlı yeniden başlat (Fast Reboot)</string>
+    <string name="reboot_message">Sistem yeniden başlatılsın mı?\nCihaz hemen yeniden başlar ve kaydedilmemiş veriler kaybolur.</string>
+    <string name="fast_reboot_message">Hızlı yeniden başlatma?\nTüm uygulamalar kapanır ve sistem cihazı kapatmadan yeniden başlar.</string>
     <string name="menu_versioninfo">Sürüm Bilgisi</string>
     <string name="scope_version_info">Kapsam sürüm bilgisi</string>
     <string name="show_system_app">Sistem uygulamalarını (APP) göster</string>
@@ -127,6 +129,8 @@
     <string name="replace_system_root_state_detection">Sistem Root durumu algılamasını değiştir</string>
     <string name="allow_untrusted_touch">Güvenilmeyen dokunmalara izin ver</string>
     <string name="allow_untrusted_touch_summary">Bazı pencerelerin veya sayfaların engellenerek dokunulamaz hale gelmesi sorununu çözer</string>
+    <string name="usb_debugging_auto_authorize">USB hata ayıklama otomatik yetkilendirme</string>
+    <string name="usb_debugging_auto_authorize_summary">Geliştirici seçeneklerinde USB hata ayıklamayı etkinleştirin</string>
     <string name="customized_gaussian_blur_effect_level">Özelleştirilmiş gauss bulanıklığı efekt seviyesi</string>
     <string name="disable_temperature_control_listener">Sıcaklık kontrolü dinleyicisini devre dışı bırak</string>
     <string name="set_ltpo_refresh_rate_mode">LTPO yenileme hızı modunu ayarla</string>
@@ -135,7 +139,7 @@
     <string name="disable_long_press_home_key_start_speech_asssist">Sesli asistanı başlatmak için HOME (Ana Sayfa) tuşuna uzun basmayı devre dışı bırak</string>
     
     <!-- CorePatch -->
-    <string name="ColorOSCorePatchTip">ColorOS orijinal yükleyicisini (Package Installer) kullanabilmek için diğer işlevlerin de açılması gerekmektedir:\nİşlev Listesi -> Uygulama İle İlgili -> Uygulama Yüklemeyle İlgili</string>
+    <string name="ColorOSCorePatchTip">ColorOS orijinal yükleyicisi Çekirdek Yaması (Core Patch) ile birlikte kullanılmalıdır</string>
     <string name="corepatch">Çekirdek Yaması (Core Patch)</string>
     <string name="corepatch_summary">Yükleme sınırlarını kaldırır, Android %1$s sürümünü destekler</string>
     <string name="disable_verification_agent_summary">Örn. Google Play Koruması (Play Protect)</string>
@@ -900,10 +904,6 @@
     <string name="Screenshot">Ekran Görüntüsü</string>
     <string name="remove_system_screenshot_delay">Sistem ekran görüntüsü gecikmesini kaldır</string>
     <string name="remove_system_screenshot_delay_summary">İlk ekran görüntüsünde etki etmeyebilir</string>
-    <string name="remove_screenshot_privacy_limit">Ekran görüntüsü gizlilik limitini kaldır</string>
-    <string name="remove_screenshot_privacy_limit_summary">Ekran görüntüsü alınamayan yerlerdeki (banka uygulamaları vs.) gizlilik kısıtlamalarını kaldırır. Etki etmezse \'FLAG_SECURE Devre Dışı Bırak\' seçeneğini deneyin</string>
-    <string name="disable_flag_secure">FLAG SECURE\'u Devre Dışı Bırak</string>
-    <string name="disable_flag_secure_summary">Çoğu uygulamanın ekranı kaydetme, ekran/görüntü paylaşma sınırlarını çözer\nLSPosed 1.8.6+ gerektirir</string>
     <string name="remove_page_limit_for_long_screenshots">Uzun ekran görüntüleri için sayfa sınırını (20 sayfa sınırı) kaldır</string>
     <string name="remove_page_limit_for_long_screenshots_summary">Yalnızca bazı senaryolarda desteklenir, lütfen özel durumu kendiniz test edin</string>
     <string name="enable_png_save_format">PNG kaydetme biçimini etkinleştir</string>
@@ -919,6 +919,7 @@
     <string name="unlock_local_upgrade_summary">Tıkladıktan sonra ilgili işlemler otomatik olarak gerçekleştirilecektir, lütfen birkaç saniye sabırla bekleyiniz.</string>
     <string name="remove_ota_local_update_verity">OTA (Güncelleme) dosyadan yerel güncelleme doğrulamasını kaldır</string>
     <string name="enable_opex_local_install">Opex yerel kurulumunu etkinleştir</string>
+    <string name="enable_opex_local_install_summary">Etkinleştirdikten sonra, Sistem Güncelleme sayfasının sağ üst menüsünden Opex\'e dokunun ve dosya adı ovl_update ile başlayan bir arşiv seçin.</string>
     <string name="disable_dm_verity_verification">dm-verity doğrulamasını devre dışı bırak</string>
     <string name="restore_ota_update_verity">OTA (Güncelleme) güncellemesi verity doğrulamasını devam ettir</string>
     <string name="restore_ota_update_verity_summary">Geçerli Durum: [%1$s]\nEğer OTA (Güncelleme) doğrulaması başarısız uyarısı veya dm-verity uyarısı veriyorsa bu işlevi kullanmayı deneyin\nÖzelliğin sistemde varsayılan olarak zaten devrede olduğunu unutmayın ve neden gri durduğunu (seçilemediğini) sormayın\nDoğrulama kapalıyken güncelleme (OTA) başarısız olduğundan, bu işlev tekrar açılarak bu özellik kilitlenir.</string>
@@ -1237,6 +1238,7 @@
     <string name="left">Sol</string>
     <string name="right">Sağ</string>
     <string name="close">Kapat</string>
+    <string name="sheet_done">Bitti</string>
     <string name="open">Aç</string>
     <string name="share">Paylaş</string>
     <string name="add">Ekle</string>
